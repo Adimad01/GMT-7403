@@ -74,7 +74,7 @@ Runs on the ULaval JupyterHub GPU server (MIG A100). Model weights are not store
 | step | status |
 |---|---|
 | 1 | interface and contract defined |
-| 2 | interface defined; LoRA training code available in the archive |
+| 2 | topological dataset, splits and 20-cell experiment grid ready; running on the GPU server |
 | 3 | interface defined |
 | 4 | interface defined; CoT/ToT/GoT baselines available in the archive |
 | 5 | interface and MCP tool list defined |

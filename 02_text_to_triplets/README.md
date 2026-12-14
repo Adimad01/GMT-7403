@@ -1,55 +1,87 @@
 # Step 2 — From text to predicate to triplet
 
-**Question.** For each pair of entities joined by a spatial indicator, which canonical
-predicate holds, giving a triplet `(subject, predicate, object)`?
+**Question.** Given a sentence and two places it mentions, which formal predicate holds,
+giving a triplet `(subject, predicate, object)`? We build one *specialist* per relation
+family and compare prompting strategies, fine-tuning, and entity attributes.
+**Started with the topological family**; cardinal, relative and the others follow the
+same recipe.
 
-## Input → output
+## Quick start (GPU server)
 
-| | file | contract |
-|---|---|---|
-| in | `01_entity_recognition/outputs/<run>/entities.jsonl` | `EntityRecord` |
-| out | `02_text_to_triplets/outputs/<run>/triplets.jsonl` | `TripletRecord` |
-
-```json
-{"subject": "e1", "predicate": "south_of", "object": "e2", "family": "cardinal",
- "evidence": {"start": 15, "end": 32, "text": "on the south shore"},
- "confidence": 0.93, "produced_by": "lora:cardinal"}
+```bash
+bash data/wikipedia/rebuild_osm_geometries.sh                          # once, after a clone
+python3 02_text_to_triplets/scripts/build_wikipedia_splits.py --family topological
+python3 02_text_to_triplets/tests/test_step2.py                        # offline, no GPU
+setsid nohup bash 02_text_to_triplets/scripts/run_grid.sh topological < /dev/null &
 ```
 
-## Predicate vocabulary (7 families)
+Progress: `tail -f 02_text_to_triplets/logs/grid-topological-*.log`.
+The grid can be relaunched at any time; it resumes where it stopped.
 
-Examples; the final list follows the corpus lexicon (`config/spatial_lexicon.yaml` in the Wikipedia corpus).
+## Data (`data/topological/`)
 
-| family | predicates (examples) |
+Built by [`scripts/build_wikipedia_splits.py`](scripts/build_wikipedia_splits.py) from
+the Wikipedia corpus (`data/wikipedia/raw/relations.jsonl`).
+
+| split | rows | use |
+|---|---:|---|
+| train | 1,656 | LoRA fine-tuning |
+| val | 360 | few-shot demonstrations, adapter epoch selection |
+| eval (test) | 361 | every reported number; frozen by `eval_manifest.json` (sha256) |
+
+- **Split by article**: no Wikipedia article has rows in two splits, so the test wording
+  is never seen in training. Stratified by predicate: each of the 9 labels is in all splits.
+- One row = the sentence, the subject and object names (Wikidata label), the gold predicate.
+- 9 predicates: within 846 · touches 440 · part_of 320 · crosses 318 · contains 223 ·
+  overlaps 83 · intersects 56 · disjoint 55 · equals 36 (whole corpus).
+
+## Experiment grid
+
+5 strategies × 4 arms = 20 cells, gpt-oss-20b, seed 1, on the 361 test rows.
+
+| arm | weights | prompt |
+|---|---|---|
+| base | gpt-oss-20b | sentence |
+| base + attributes | gpt-oss-20b | sentence + entity attributes |
+| LoRA | LoRA trained on train (sentence) | sentence |
+| LoRA + attributes | LoRA trained on train (with attributes) | sentence + entity attributes |
+
+Strategies (same prompts as phase 1): `zero_shot`, `few_shot` (3 demos from val),
+`cot`, `tot` (3 branches + adjudication), `got` (3 cross-linked thoughts + synthesis).
+
+**Attributes** = for each place: type, centre, bounding box and extent from its verified
+OSM geometry (`kg_*.json`). Administrative containment and Wikidata descriptions are left
+out on purpose: they often state the answer ("city in the Western Cape").
+
+## Metrics
+
+Accuracy with 95 % Wilson interval, macro-F1, per-label precision / recall / F1,
+confusion matrix (`results/<family>/<strategy>/<arm>/metrics.json`), and paired McNemar
+tests with Holm correction between strategies (`results/<family>_comparison.*`).
+
+## Non-LLM controls (test split)
+
+`python3 02_text_to_triplets/scripts/baselines.py --family topological`
+
+| control | accuracy | macro-F1 |
+|---|---:|---:|
+| majority class | 35.2 % | 5.8 % |
+| bag of words, names masked | 78.1 % | 50.6 % |
+| trigger phrase lookup | **98.1 %** | **98.9 %** |
+
+**Caution.** The corpus labels were assigned from the trigger phrase by a regex lexicon,
+so looking up the trigger almost reproduces them. A model that scores near 98 % here is
+mostly recovering the lexicon, not reasoning about space. To measure real ability we need
+a test subset whose labels do not come from the lexicon: human-checked labels, or
+labels computed from OSM geometry (DE-9IM), or both.
+
+## Code
+
+| path | what |
 |---|---|
-| topological | within, contains, touches, crosses, overlaps, disjoint, equals |
-| cardinal | north_of, south_of, east_of, west_of, NE/NW/SE/SW |
-| metric | distance (value + unit) |
-| directional_motion | flows_into, runs_from_to |
-| relative | left_of, right_of, in_front_of, behind |
-| approximate | near, far_from |
-| relative_directional | opposite, across_from |
-
-## Methods compared
-
-| id | method |
-|---|---|
-| 2a | LLM alone (zero-shot / few-shot), one prompt per pair |
-| 2b | one LoRA specialist per family on gpt-oss-20b (phase 1 showed this is the only large effect) |
-| 2c | predicate computed from geometry (OSM) by a tool: not from the text, used as a reference and to flag disagreements |
-
-## Evaluation
-
-- Accuracy and macro-F1 per family, clustered by fact; McNemar + Holm between methods.
-- Controls carried over from phase 1: bag-of-words baseline, invented place names,
-  out-of-distribution places, single shared adapter vs per-family adapters.
-- Data: the Wikipedia corpus's 8,729 accepted triples (silver) and a human-checked subset.
-
-## Reuse from the archive
-
-- `src/spatial_eval/finetune.py` (LoRA, loss on the answer only), `runner.py`, `metrics.py`.
-- `scripts/lexical_baseline.py` as the control.
-
-## Status
-
-To do. Interface in [`run.py`](run.py).
+| `src/triplet_eval/` | phase-1 evaluation package, adapted: data, strategies, runner, metrics, LoRA fine-tuning |
+| `scripts/build_wikipedia_splits.py` | dataset, splits, manifests, attributes |
+| `scripts/run_grid.sh` | fine-tune the two adapters, then run the 20 cells, then report |
+| `scripts/baselines.py` | non-LLM controls |
+| `tests/test_step2.py` | offline tests (mock model) |
+| `run.py` | pipeline interface (step 1 output → triplets), to be wired to the chosen specialist |
