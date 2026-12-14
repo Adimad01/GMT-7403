@@ -31,3 +31,16 @@ processed/   paragraphs.jsonl and gold files in the formats of common/schema.py
 
 The collection scripts live in the separate "Data Collection for Proposal Research Thesis"
 project on Imad's Mac; they are copied here when the corpus is added.
+
+## OSM geometries (split file)
+
+`raw/osm_geometries.jsonl` (346 MB) is over GitHub's 100 MB limit, so git stores it as
+five gzipped parts in `raw/osm_geometries_parts/` (about 19 MB each, whole lines). After
+a clone or pull, rebuild it once:
+
+```bash
+bash data/wikipedia/rebuild_osm_geometries.sh
+```
+
+The script joins the parts, checks the SHA-256 in `SHA256SUMS`, and writes
+`raw/osm_geometries.jsonl` (ignored by git).
