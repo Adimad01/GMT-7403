@@ -1,0 +1,93 @@
+==============================================================================
+  GPU / MIG DIAGNOSTIC
+==============================================================================
+
+-- versions -------------------------------------------------------------------
+    torch         2.5.1+cu121   (cuda 12.1)
+    transformers  5.13.0
+    accelerate    1.14.0
+    peft          not installed
+    triton        3.1.0
+    kernels       not installed
+
+-- environment ----------------------------------------------------------------
+    CUDA_VISIBLE_DEVICES             (unset)
+    PYTORCH_CUDA_ALLOC_CONF          (unset)
+    PYTORCH_NO_CUDA_MEMORY_CACHING   (unset)
+    PYTORCH_NVML_BASED_CUDA_CHECK    (unset)
+    NVIDIA_VISIBLE_DEVICES           MIG-deebd0a8-233a-5ef8-b31a-f6f99bbe27a4
+
+-- MIG topology ---------------------------------------------------------------
+    GPU 0: NVIDIA A100 80GB PCIe (UUID: GPU-3e87ffdf-cf2b-cde3-732e-d0eed6f4bbf9)
+      MIG 7g.80gb     Device  0: (UUID: MIG-deebd0a8-233a-5ef8-b31a-f6f99bbe27a4)
+
+    NOTE: MIG instances present but CUDA_VISIBLE_DEVICES is not a MIG- UUID.
+          Addressing a MIG device by index is a known source of NVML asserts.
+
+-- allocation probes ----------------------------------------------------------
+   Each runs in a fresh process: the CUDA allocator reads its config once at
+   init, so these cannot be tested in-process.
+
+  [baseline]
+    ok    cuda.is_available
+    ok    device_properties
+    ok    tiny alloc  .cuda()
+    ok    cpu->gpu  .to('cuda')
+    ok    empty_like on gpu
+    ok    100MB alloc
+    ok    2GB alloc
+    ok    bf16 matmul
+    ok    mem_get_info
+
+  [expandable_segments:False]
+    ok    cuda.is_available
+    ok    device_properties
+    ok    tiny alloc  .cuda()
+    ok    cpu->gpu  .to('cuda')
+    ok    empty_like on gpu
+    ok    100MB alloc
+    ok    2GB alloc
+    ok    bf16 matmul
+    ok    mem_get_info
+
+  [expandable_segments:True]
+    ok    cuda.is_available
+    ok    device_properties
+    ok    tiny alloc  .cuda()
+    ok    cpu->gpu  .to('cuda')
+    ok    empty_like on gpu
+    ok    100MB alloc
+    ok    2GB alloc
+    ok    bf16 matmul
+    ok    mem_get_info
+
+  [no caching allocator]
+    ok    cuda.is_available
+    ok    device_properties
+    ok    tiny alloc  .cuda()
+    ok    cpu->gpu  .to('cuda')
+    ok    empty_like on gpu
+    ok    100MB alloc
+    ok    2GB alloc
+    ok    bf16 matmul
+    ok    mem_get_info
+
+  [NVML CUDA check off]
+    ok    cuda.is_available
+    ok    device_properties
+    ok    tiny alloc  .cuda()
+    ok    cpu->gpu  .to('cuda')
+    ok    empty_like on gpu
+    ok    100MB alloc
+    ok    2GB alloc
+    ok    bf16 matmul
+    ok    mem_get_info
+
+==============================================================================
+  WORKING CONFIGURATION: baseline
+
+  Plain allocation works. The failure is then specific to the model
+  load path (mxfp4 dequantization), not to CUDA allocation itself.
+  Next step: pin transformers to the version this engine was written
+  against -- the traceback shows the new core_model_loading API.
+==============================================================================

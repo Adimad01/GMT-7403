@@ -1,0 +1,354 @@
+
+──────────────────────────────────────────────────────────────
+  STEP 1 — Check environment (torch 2.5.1 + CUDA + transformers + peft)
+──────────────────────────────────────────────────────────────
+  [OK] environment already healthy — skipping installs
+
+──────────────────────────────────────────────────────────────
+  STEP 2 — Verify
+──────────────────────────────────────────────────────────────
+  torch 2.5.1+cu121 | cuda True | transformers 5.13.0 | peft 0.19.1
+  [OK] environment verified
+
+──────────────────────────────────────────────────────────────
+  STEP 3 — Launch pipeline (resumes from checkpoints by default)
+──────────────────────────────────────────────────────────────
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  PHASE 0 — Dataset check
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  [OK] cardinal_direction_relations.csv
+  [OK] eval_40_balanced_indices.json
+  [OK] Training data ready
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  FRESH START — wiping adapters and result checkpoints
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  [OK] cleared adapters + results
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  PHASE 1 — Fine-tuning adapters (train only if missing)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  FT-1 · No-KG LoRA → finetuned_gptoss_cardinal
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+======================================================================
+  FINE-TUNING — Cardinal no-KG LoRA  (unified task)
+  dataset=../dataset/cardinal_nokg_train.csv  →  finetuned_gptoss_cardinal/final_adapter
+======================================================================
+[PATCH] mxfp4 MoE dequantization → CPU  (MIG A100 NVML fix)
+[PATCH] caching_allocator_warmup → no-op  (MIG A100 OOM fix)
+[INFO] TRL version: 1.7.1
+[INFO] CUDA: True  |  bf16: True  |  fp16: False
+[1/5] Loading dataset: ../dataset/cardinal_nokg_train.csv
+      -> 80 instruction examples loaded
+      Label distribution: {'east_of': 10, 'north_of': 10, 'northeast_of': 10, 'northwest_of': 10, 'south_of': 10, 'southeast_of': 10, 'southwest_of': 10, 'west_of': 10}
+[2/5] Loading tokenizer from openai/gpt-oss-20b ...
+      -> 80 training examples ready.
+[3/5] Loading openai/gpt-oss-20b (dequantizing MXFP4 → torch.bfloat16) ...
+Loading weights:   0%|                                                                           | 0/411 [00:00<?, ?it/s]Loading weights:   0%|▏                                                                  | 1/411 [00:01<10:37,  1.55s/it]Loading weights:   1%|▊                                                                  | 5/411 [00:06<08:02,  1.19s/it]Loading weights:   2%|█▏                                                                 | 7/411 [00:12<13:28,  2.00s/it]Loading weights:   5%|███▌                                                              | 22/411 [00:16<03:58,  1.63it/s]Loading weights:   6%|███▊                                                              | 24/411 [00:23<06:09,  1.05it/s]Loading weights:   9%|██████▎                                                           | 39/411 [00:27<03:28,  1.79it/s]Loading weights:  10%|██████▌                                                           | 41/411 [00:33<05:07,  1.20it/s]Loading weights:  14%|████████▉                                                         | 56/411 [00:38<03:13,  1.83it/s]Loading weights:  14%|█████████▎                                                        | 58/411 [00:44<04:39,  1.26it/s]Loading weights:  18%|███████████▋                                                      | 73/411 [00:48<03:03,  1.85it/s]Loading weights:  18%|████████████                                                      | 75/411 [00:55<04:14,  1.32it/s]Loading weights:  22%|██████████████▍                                                   | 90/411 [00:58<02:46,  1.93it/s]Loading weights:  22%|██████████████▊                                                   | 92/411 [01:04<03:52,  1.37it/s]Loading weights:  26%|████████████████▉                                                | 107/411 [01:08<02:34,  1.97it/s]Loading weights:  27%|█████████████████▏                                               | 109/411 [01:14<03:35,  1.40it/s]Loading weights:  30%|███████████████████▌                                             | 124/411 [01:18<02:22,  2.01it/s]Loading weights:  31%|███████████████████▉                                             | 126/411 [01:24<03:20,  1.42it/s]Loading weights:  34%|██████████████████████▎                                          | 141/411 [01:28<02:12,  2.04it/s]Loading weights:  35%|██████████████████████▌                                          | 143/411 [01:34<03:08,  1.43it/s]Loading weights:  38%|████████████████████████▉                                        | 158/411 [01:38<02:04,  2.03it/s]Loading weights:  39%|█████████████████████████▎                                       | 160/411 [01:44<02:54,  1.44it/s]Loading weights:  43%|███████████████████████████▋                                     | 175/411 [01:48<01:55,  2.04it/s]Loading weights:  43%|███████████████████████████▉                                     | 177/411 [01:54<02:42,  1.44it/s]Loading weights:  47%|██████████████████████████████▎                                  | 192/411 [01:57<01:46,  2.05it/s]Loading weights:  47%|██████████████████████████████▋                                  | 194/411 [02:03<02:30,  1.44it/s]Loading weights:  51%|█████████████████████████████████                                | 209/411 [02:07<01:38,  2.04it/s]Loading weights:  51%|█████████████████████████████████▎                               | 211/411 [02:13<02:18,  1.44it/s]Loading weights:  55%|███████████████████████████████████▋                             | 226/411 [02:17<01:30,  2.04it/s]Loading weights:  55%|████████████████████████████████████                             | 228/411 [02:23<02:06,  1.44it/s]Loading weights:  59%|██████████████████████████████████████▍                          | 243/411 [02:27<01:21,  2.06it/s]Loading weights:  60%|██████████████████████████████████████▋                          | 245/411 [02:33<01:54,  1.45it/s]Loading weights:  63%|█████████████████████████████████████████                        | 260/411 [02:37<01:13,  2.06it/s]Loading weights:  64%|█████████████████████████████████████████▍                       | 262/411 [02:43<01:43,  1.44it/s]Loading weights:  67%|███████████████████████████████████████████▊                     | 277/411 [02:47<01:06,  2.03it/s]Loading weights:  68%|████████████████████████████████████████████                     | 279/411 [02:53<01:32,  1.43it/s]Loading weights:  72%|██████████████████████████████████████████████▍                  | 294/411 [02:56<00:57,  2.03it/s]Loading weights:  72%|██████████████████████████████████████████████▊                  | 296/411 [03:02<01:20,  1.44it/s]Loading weights:  76%|█████████████████████████████████████████████████▏               | 311/411 [03:06<00:49,  2.03it/s]Loading weights:  76%|█████████████████████████████████████████████████▌               | 313/411 [03:12<01:08,  1.43it/s]Loading weights:  80%|███████████████████████████████████████████████████▊             | 328/411 [03:16<00:41,  2.02it/s]Loading weights:  80%|████████████████████████████████████████████████████▏            | 330/411 [03:22<00:56,  1.43it/s]Loading weights:  84%|██████████████████████████████████████████████████████▌          | 345/411 [03:26<00:32,  2.04it/s]Loading weights:  84%|██████████████████████████████████████████████████████▉          | 347/411 [03:32<00:44,  1.44it/s]Loading weights:  88%|█████████████████████████████████████████████████████████▎       | 362/411 [03:36<00:24,  2.04it/s]Loading weights:  89%|█████████████████████████████████████████████████████████▌       | 364/411 [03:42<00:32,  1.45it/s]Loading weights:  92%|███████████████████████████████████████████████████████████▉     | 379/411 [03:46<00:15,  2.07it/s]Loading weights:  93%|████████████████████████████████████████████████████████████▎    | 381/411 [03:51<00:19,  1.52it/s]Loading weights:  96%|██████████████████████████████████████████████████████████████▋  | 396/411 [03:55<00:07,  2.14it/s]Loading weights:  97%|██████████████████████████████████████████████████████████████▉  | 398/411 [04:00<00:08,  1.49it/s]Loading weights: 100%|█████████████████████████████████████████████████████████████████| 411/411 [04:00<00:00,  1.71it/s]
+[transformers] [1mGptOssForCausalLM LOAD REPORT[0m from: openai/gpt-oss-20b
+Key                                      | Status     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       
+-----------------------------------------+------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+model.layers.22.mlp.experts.gate_up_proj | MISSING    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       
+model.layers.22.mlp.experts.gate_up_proj | CONVERSION | 
+
+Traceback (most recent call last):
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/core_model_loading.py", line 1250, in log_conversion_errors
+    yield
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/core_model_loading.py", line 1134, in convert
+    collected_tensors = op.convert(
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/integrations/mxfp4.py", line 122, in convert
+    dequantized = dequantize_convertops(param_data[f"{proj}_blocks"], param_data[f"{proj}_scales"])
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/integrations/mxfp4.py", line 524, in dequantize_convertops
+    dequantized = convert_moe_packed_tensors(blocks, scales)
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/integrations/mxfp4.py", line 326, in convert_moe_packed_tensors
+    return _convert_moe_packed_tensors(blocks, scales, dtype=dtype, rows_per_chunk=rows_per_chunk)
+  File "/home/jovyan/Cardinal-Reasoning/code/train_lora_adapter_cardinal.py", line 126, in _cpu_moe_cvt
+    return result.to(target_device)
+RuntimeError: CUDA error: out of memory
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+CUDA error: out of memory
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+Error: Mxfp4Dequantize on tensors destined for model.layers.22.mlp.experts.gate_up_proj. Ckpt contains: 2
+
+
+
+Notes:
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+- CONVERSION:	originate from the conversion scheme
+Traceback (most recent call last):
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/modeling_utils.py", line 4529, in _finalize_model_loading
+    model._move_missing_keys_from_meta_to_device(
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/modeling_utils.py", line 4779, in _move_missing_keys_from_meta_to_device
+    value = torch.empty_like(param, device=param_device)
+  File "/home/jovyan/.local/lib/python3.10/site-packages/torch/_prims_common/wrappers.py", line 273, in _fn
+    result = fn(*args, **kwargs)
+  File "/home/jovyan/.local/lib/python3.10/site-packages/torch/_refs/__init__.py", line 4919, in empty_like
+    return torch.empty_permuted(
+RuntimeError: CUDA error: out of memory
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/jovyan/Cardinal-Reasoning/code/train_runner_cardinal_nokg.py", line 51, in <module>
+    main()
+  File "/home/jovyan/Cardinal-Reasoning/code/train_runner_cardinal_nokg.py", line 47, in main
+    train_main()
+  File "/home/jovyan/Cardinal-Reasoning/code/train_lora_adapter_cardinal.py", line 279, in main
+    model = AutoModelForCausalLM.from_pretrained(
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/models/auto/auto_factory.py", line 402, in from_pretrained
+    return model_class.from_pretrained(
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/modeling_utils.py", line 4369, in from_pretrained
+    loading_info = cls._finalize_model_loading(model, load_config, loading_info)
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/modeling_utils.py", line 4545, in _finalize_model_loading
+    log_state_dict_report(
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/utils/loading_report.py", line 273, in log_state_dict_report
+    raise RuntimeError(
+RuntimeError: We encountered some issues during automatic conversion of the weights. For details look at the `CONVERSION` entries of the above report!
+
+──────────────────────────────────────────────────────────────
+  STEP 1 — Check environment (torch 2.5.1 + CUDA + transformers + peft)
+──────────────────────────────────────────────────────────────
+  [OK] environment already healthy — skipping installs
+
+──────────────────────────────────────────────────────────────
+  STEP 2 — Verify
+──────────────────────────────────────────────────────────────
+  torch 2.5.1+cu121 | cuda True | transformers 5.13.0 | peft 0.19.1
+  [OK] environment verified
+
+──────────────────────────────────────────────────────────────
+  STEP 3 — Launch pipeline (resumes from checkpoints by default)
+──────────────────────────────────────────────────────────────
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  PHASE 0 — Dataset check
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  [OK] cardinal_direction_relations.csv
+  [OK] eval_40_balanced_indices.json
+  [OK] Training data ready
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  PHASE 1 — Fine-tuning adapters (train only if missing)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  FT-1 · No-KG LoRA → finetuned_gptoss_cardinal
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+======================================================================
+  FINE-TUNING — Cardinal no-KG LoRA  (unified task)
+  dataset=../dataset/cardinal_nokg_train.csv  →  finetuned_gptoss_cardinal/final_adapter
+======================================================================
+[PATCH] mxfp4 MoE dequantization → CPU  (MIG A100 NVML fix)
+[PATCH] caching_allocator_warmup → no-op  (MIG A100 OOM fix)
+[INFO] TRL version: 1.7.1
+[INFO] CUDA: True  |  bf16: True  |  fp16: False
+[1/5] Loading dataset: ../dataset/cardinal_nokg_train.csv
+      -> 80 instruction examples loaded
+      Label distribution: {'east_of': 10, 'north_of': 10, 'northeast_of': 10, 'northwest_of': 10, 'south_of': 10, 'southeast_of': 10, 'southwest_of': 10, 'west_of': 10}
+[2/5] Loading tokenizer from openai/gpt-oss-20b ...
+      -> 80 training examples ready.
+[3/5] Loading openai/gpt-oss-20b (dequantizing MXFP4 → torch.bfloat16) ...
+Loading weights:   0%|                                                                           | 0/411 [00:00<?, ?it/s]Loading weights:   0%|▏                                                                  | 1/411 [00:01<10:37,  1.55s/it]Loading weights:   1%|▊                                                                  | 5/411 [00:05<07:52,  1.16s/it]Loading weights:   2%|█▏                                                                 | 7/411 [00:12<13:15,  1.97s/it]Loading weights:   5%|███▌                                                              | 22/411 [00:16<03:59,  1.62it/s]Loading weights:   6%|███▊                                                              | 24/411 [00:23<06:20,  1.02it/s]Loading weights:   9%|██████▎                                                           | 39/411 [00:27<03:31,  1.76it/s]Loading weights:  10%|██████▌                                                           | 41/411 [00:34<05:11,  1.19it/s]Loading weights:  14%|████████▉                                                         | 56/411 [00:38<03:14,  1.83it/s]Loading weights:  14%|█████████▎                                                        | 58/411 [00:44<04:41,  1.26it/s]Loading weights:  18%|███████████▋                                                      | 73/411 [00:49<03:05,  1.83it/s]Loading weights:  18%|████████████                                                      | 75/411 [00:55<04:15,  1.31it/s]Loading weights:  22%|██████████████▍                                                   | 90/411 [00:59<02:47,  1.91it/s]Loading weights:  22%|██████████████▊                                                   | 92/411 [01:05<03:52,  1.37it/s]Loading weights:  26%|████████████████▉                                                | 107/411 [01:09<02:33,  1.98it/s]Loading weights:  27%|█████████████████▏                                               | 109/411 [01:15<03:34,  1.41it/s]Loading weights:  30%|███████████████████▌                                             | 124/411 [01:18<02:22,  2.02it/s]Loading weights:  31%|███████████████████▉                                             | 126/411 [01:24<03:19,  1.43it/s]Loading weights:  34%|██████████████████████▎                                          | 141/411 [01:28<02:12,  2.04it/s]Loading weights:  35%|██████████████████████▌                                          | 143/411 [01:34<03:07,  1.43it/s]Loading weights:  38%|████████████████████████▉                                        | 158/411 [01:38<02:04,  2.02it/s]Loading weights:  39%|█████████████████████████▎                                       | 160/411 [01:44<02:54,  1.44it/s]Loading weights:  43%|███████████████████████████▋                                     | 175/411 [01:48<01:55,  2.05it/s]Loading weights:  43%|███████████████████████████▉                                     | 177/411 [01:54<02:43,  1.43it/s]Loading weights:  47%|██████████████████████████████▎                                  | 192/411 [01:58<01:47,  2.04it/s]Loading weights:  47%|██████████████████████████████▋                                  | 194/411 [02:04<02:30,  1.44it/s]Loading weights:  51%|█████████████████████████████████                                | 209/411 [02:08<01:38,  2.05it/s]Loading weights:  51%|█████████████████████████████████▎                               | 211/411 [02:14<02:19,  1.43it/s]Loading weights:  55%|███████████████████████████████████▋                             | 226/411 [02:18<01:31,  2.03it/s]Loading weights:  55%|████████████████████████████████████                             | 228/411 [02:23<02:07,  1.44it/s]Loading weights:  59%|██████████████████████████████████████▍                          | 243/411 [02:27<01:22,  2.03it/s]Loading weights:  60%|██████████████████████████████████████▋                          | 245/411 [02:33<01:56,  1.43it/s]Loading weights:  63%|█████████████████████████████████████████                        | 260/411 [02:37<01:13,  2.05it/s]Loading weights:  64%|█████████████████████████████████████████▍                       | 262/411 [02:43<01:43,  1.43it/s]Loading weights:  67%|███████████████████████████████████████████▊                     | 277/411 [02:47<01:05,  2.05it/s]Loading weights:  68%|████████████████████████████████████████████                     | 279/411 [02:53<01:31,  1.44it/s]Loading weights:  72%|██████████████████████████████████████████████▍                  | 294/411 [02:57<00:57,  2.04it/s]Loading weights:  72%|██████████████████████████████████████████████▊                  | 296/411 [03:03<01:19,  1.44it/s]Loading weights:  76%|█████████████████████████████████████████████████▏               | 311/411 [03:07<00:48,  2.05it/s]Loading weights:  76%|█████████████████████████████████████████████████▌               | 313/411 [03:13<01:08,  1.43it/s]Loading weights:  80%|███████████████████████████████████████████████████▊             | 328/411 [03:16<00:40,  2.05it/s]Loading weights:  80%|████████████████████████████████████████████████████▏            | 330/411 [03:23<00:56,  1.43it/s]Loading weights:  84%|██████████████████████████████████████████████████████▌          | 345/411 [03:26<00:32,  2.03it/s]Loading weights:  84%|██████████████████████████████████████████████████████▉          | 347/411 [03:33<00:44,  1.43it/s]Loading weights:  88%|█████████████████████████████████████████████████████████▎       | 362/411 [03:36<00:24,  2.03it/s]Loading weights:  89%|█████████████████████████████████████████████████████████▌       | 364/411 [03:43<00:33,  1.42it/s]Loading weights:  92%|███████████████████████████████████████████████████████████▉     | 379/411 [03:46<00:15,  2.02it/s]Loading weights:  93%|████████████████████████████████████████████████████████████▎    | 381/411 [03:53<00:21,  1.42it/s]Loading weights:  96%|██████████████████████████████████████████████████████████████▋  | 396/411 [03:56<00:07,  2.03it/s]Loading weights:  97%|██████████████████████████████████████████████████████████████▉  | 398/411 [04:02<00:08,  1.48it/s]Loading weights: 100%|█████████████████████████████████████████████████████████████████| 411/411 [04:02<00:00,  1.70it/s]
+[transformers] [1mGptOssForCausalLM LOAD REPORT[0m from: openai/gpt-oss-20b
+Key                                      | Status     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       
+-----------------------------------------+------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+model.layers.23.mlp.experts.gate_up_proj | MISSING    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       
+model.layers.23.mlp.experts.gate_up_proj | CONVERSION | 
+
+Traceback (most recent call last):
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/core_model_loading.py", line 1250, in log_conversion_errors
+    yield
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/core_model_loading.py", line 1134, in convert
+    collected_tensors = op.convert(
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/integrations/mxfp4.py", line 122, in convert
+    dequantized = dequantize_convertops(param_data[f"{proj}_blocks"], param_data[f"{proj}_scales"])
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/integrations/mxfp4.py", line 524, in dequantize_convertops
+    dequantized = convert_moe_packed_tensors(blocks, scales)
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/integrations/mxfp4.py", line 326, in convert_moe_packed_tensors
+    return _convert_moe_packed_tensors(blocks, scales, dtype=dtype, rows_per_chunk=rows_per_chunk)
+  File "/home/jovyan/Cardinal-Reasoning/code/train_lora_adapter_cardinal.py", line 126, in _cpu_moe_cvt
+    return result.to(target_device)
+RuntimeError: CUDA error: out of memory
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+CUDA error: out of memory
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+Error: Mxfp4Dequantize on tensors destined for model.layers.23.mlp.experts.gate_up_proj. Ckpt contains: 2
+
+
+
+Notes:
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+- CONVERSION:	originate from the conversion scheme
+Traceback (most recent call last):
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/modeling_utils.py", line 4529, in _finalize_model_loading
+    model._move_missing_keys_from_meta_to_device(
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/modeling_utils.py", line 4779, in _move_missing_keys_from_meta_to_device
+    value = torch.empty_like(param, device=param_device)
+  File "/home/jovyan/.local/lib/python3.10/site-packages/torch/_prims_common/wrappers.py", line 273, in _fn
+    result = fn(*args, **kwargs)
+  File "/home/jovyan/.local/lib/python3.10/site-packages/torch/_refs/__init__.py", line 4919, in empty_like
+    return torch.empty_permuted(
+RuntimeError: CUDA error: out of memory
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/jovyan/Cardinal-Reasoning/code/train_runner_cardinal_nokg.py", line 51, in <module>
+    main()
+  File "/home/jovyan/Cardinal-Reasoning/code/train_runner_cardinal_nokg.py", line 47, in main
+    train_main()
+  File "/home/jovyan/Cardinal-Reasoning/code/train_lora_adapter_cardinal.py", line 279, in main
+    model = AutoModelForCausalLM.from_pretrained(
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/models/auto/auto_factory.py", line 402, in from_pretrained
+    return model_class.from_pretrained(
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/modeling_utils.py", line 4369, in from_pretrained
+    loading_info = cls._finalize_model_loading(model, load_config, loading_info)
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/modeling_utils.py", line 4545, in _finalize_model_loading
+    log_state_dict_report(
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/utils/loading_report.py", line 273, in log_state_dict_report
+    raise RuntimeError(
+RuntimeError: We encountered some issues during automatic conversion of the weights. For details look at the `CONVERSION` entries of the above report!
+
+──────────────────────────────────────────────────────────────
+  STEP 1 — Check environment (torch 2.5.1 + CUDA + transformers + peft)
+──────────────────────────────────────────────────────────────
+  [OK] environment already healthy — skipping installs
+
+──────────────────────────────────────────────────────────────
+  STEP 2 — Verify
+──────────────────────────────────────────────────────────────
+  torch 2.5.1+cu121 | cuda True | transformers 5.13.0 | peft 0.19.1
+  [OK] environment verified
+
+──────────────────────────────────────────────────────────────
+  STEP 3 — Launch pipeline (resumes from checkpoints by default)
+──────────────────────────────────────────────────────────────
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  PHASE 0 — Dataset check
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  [OK] cardinal_direction_relations.csv
+  [OK] eval_40_balanced_indices.json
+  [OK] Training data ready
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  PHASE 1 — Fine-tuning adapters (train only if missing)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  FT-1 · No-KG LoRA → finetuned_gptoss_cardinal
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+======================================================================
+  FINE-TUNING — Cardinal no-KG LoRA  (unified task)
+  dataset=../dataset/cardinal_nokg_train.csv  →  finetuned_gptoss_cardinal/final_adapter
+======================================================================
+[PATCH] mxfp4 MoE dequantization → CPU  (MIG A100 NVML fix)
+[PATCH] caching_allocator_warmup → no-op  (MIG A100 OOM fix)
+[INFO] TRL version: 1.7.1
+[INFO] CUDA: True  |  bf16: True  |  fp16: False
+[1/5] Loading dataset: ../dataset/cardinal_nokg_train.csv
+      -> 80 instruction examples loaded
+      Label distribution: {'east_of': 10, 'north_of': 10, 'northeast_of': 10, 'northwest_of': 10, 'south_of': 10, 'southeast_of': 10, 'southwest_of': 10, 'west_of': 10}
+[2/5] Loading tokenizer from openai/gpt-oss-20b ...
+      -> 80 training examples ready.
+[3/5] Loading openai/gpt-oss-20b (dequantizing MXFP4 → torch.bfloat16) ...
+Loading weights:   0%|                                                                           | 0/411 [00:00<?, ?it/s]Loading weights:   0%|▏                                                                  | 1/411 [00:00<06:18,  1.08it/s]Loading weights:   0%|▎                                                                  | 2/411 [00:01<05:07,  1.33it/s]Loading weights:   1%|▊                                                                  | 5/411 [00:05<08:13,  1.22s/it]Loading weights:   2%|█▏                                                                 | 7/411 [00:12<13:47,  2.05s/it]Loading weights:   5%|███▌                                                              | 22/411 [00:16<04:00,  1.62it/s]Loading weights:   6%|███▊                                                              | 24/411 [00:23<06:19,  1.02it/s]Loading weights:   9%|██████▎                                                           | 39/411 [00:27<03:31,  1.76it/s]Loading weights:  10%|██████▌                                                           | 41/411 [00:34<05:11,  1.19it/s]Loading weights:  14%|████████▉                                                         | 56/411 [00:38<03:17,  1.80it/s]Loading weights:  14%|█████████▎                                                        | 58/411 [00:44<04:43,  1.25it/s]Loading weights:  18%|███████████▋                                                      | 73/411 [00:49<03:04,  1.83it/s]Loading weights:  18%|████████████                                                      | 75/411 [00:55<04:15,  1.32it/s]Loading weights:  22%|██████████████▍                                                   | 90/411 [00:59<02:45,  1.94it/s]Loading weights:  22%|██████████████▊                                                   | 92/411 [01:05<03:50,  1.38it/s]Loading weights:  26%|████████████████▉                                                | 107/411 [01:08<02:33,  1.98it/s]Loading weights:  27%|█████████████████▏                                               | 109/411 [01:15<03:36,  1.39it/s]Loading weights:  30%|███████████████████▌                                             | 124/411 [01:19<02:24,  1.99it/s]Loading weights:  31%|███████████████████▉                                             | 126/411 [01:25<03:22,  1.40it/s]Loading weights:  34%|██████████████████████▎                                          | 141/411 [01:29<02:15,  2.00it/s]Loading weights:  35%|██████████████████████▌                                          | 143/411 [01:35<03:09,  1.41it/s]Loading weights:  38%|████████████████████████▉                                        | 158/411 [01:38<02:05,  2.01it/s]Loading weights:  39%|█████████████████████████▎                                       | 160/411 [01:45<02:57,  1.41it/s]Loading weights:  43%|███████████████████████████▋                                     | 175/411 [01:48<01:56,  2.02it/s]Loading weights:  43%|███████████████████████████▉                                     | 177/411 [01:54<02:43,  1.43it/s]Loading weights:  47%|██████████████████████████████▎                                  | 192/411 [01:58<01:48,  2.02it/s]Loading weights:  47%|██████████████████████████████▋                                  | 194/411 [02:04<02:31,  1.43it/s]Loading weights:  51%|█████████████████████████████████                                | 209/411 [02:08<01:39,  2.02it/s]Loading weights:  51%|█████████████████████████████████▎                               | 211/411 [02:14<02:20,  1.42it/s]Loading weights:  55%|███████████████████████████████████▋                             | 226/411 [02:18<01:31,  2.02it/s]Loading weights:  55%|████████████████████████████████████                             | 228/411 [02:24<02:09,  1.42it/s]Loading weights:  59%|██████████████████████████████████████▍                          | 243/411 [02:28<01:23,  2.02it/s]Loading weights:  60%|██████████████████████████████████████▋                          | 245/411 [02:34<01:56,  1.42it/s]Loading weights:  63%|█████████████████████████████████████████                        | 260/411 [02:38<01:14,  2.03it/s]Loading weights:  64%|█████████████████████████████████████████▍                       | 262/411 [02:44<01:44,  1.42it/s]Loading weights:  67%|███████████████████████████████████████████▊                     | 277/411 [02:48<01:06,  2.03it/s]Loading weights:  68%|████████████████████████████████████████████                     | 279/411 [02:54<01:33,  1.42it/s]Loading weights:  72%|██████████████████████████████████████████████▍                  | 294/411 [02:58<00:57,  2.04it/s]Loading weights:  72%|██████████████████████████████████████████████▊                  | 296/411 [03:04<01:20,  1.43it/s]Loading weights:  76%|█████████████████████████████████████████████████▏               | 311/411 [03:08<00:48,  2.05it/s]Loading weights:  76%|█████████████████████████████████████████████████▌               | 313/411 [03:14<01:07,  1.44it/s]Loading weights:  80%|███████████████████████████████████████████████████▊             | 328/411 [03:17<00:40,  2.04it/s]Loading weights:  80%|████████████████████████████████████████████████████▏            | 330/411 [03:24<00:56,  1.43it/s]Loading weights:  84%|██████████████████████████████████████████████████████▌          | 345/411 [03:27<00:32,  2.03it/s]Loading weights:  84%|██████████████████████████████████████████████████████▉          | 347/411 [03:33<00:44,  1.44it/s]Loading weights:  88%|█████████████████████████████████████████████████████████▎       | 362/411 [03:37<00:24,  2.03it/s]Loading weights:  89%|█████████████████████████████████████████████████████████▌       | 364/411 [03:43<00:32,  1.43it/s]Loading weights:  92%|███████████████████████████████████████████████████████████▉     | 379/411 [03:47<00:15,  2.04it/s]Loading weights:  93%|████████████████████████████████████████████████████████████▎    | 381/411 [03:53<00:20,  1.43it/s]Loading weights:  96%|██████████████████████████████████████████████████████████████▋  | 396/411 [03:57<00:07,  2.04it/s]Loading weights:  97%|██████████████████████████████████████████████████████████████▉  | 398/411 [04:03<00:08,  1.48it/s]Loading weights: 100%|█████████████████████████████████████████████████████████████████| 411/411 [04:03<00:00,  1.69it/s]
+[transformers] [1mGptOssForCausalLM LOAD REPORT[0m from: openai/gpt-oss-20b
+Key                                      | Status     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       
+-----------------------------------------+------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+model.layers.23.mlp.experts.gate_up_proj | MISSING    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       
+model.layers.23.mlp.experts.gate_up_proj | CONVERSION | 
+
+Traceback (most recent call last):
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/core_model_loading.py", line 1250, in log_conversion_errors
+    yield
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/core_model_loading.py", line 1134, in convert
+    collected_tensors = op.convert(
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/integrations/mxfp4.py", line 122, in convert
+    dequantized = dequantize_convertops(param_data[f"{proj}_blocks"], param_data[f"{proj}_scales"])
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/integrations/mxfp4.py", line 524, in dequantize_convertops
+    dequantized = convert_moe_packed_tensors(blocks, scales)
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/integrations/mxfp4.py", line 326, in convert_moe_packed_tensors
+    return _convert_moe_packed_tensors(blocks, scales, dtype=dtype, rows_per_chunk=rows_per_chunk)
+  File "/home/jovyan/Cardinal-Reasoning/code/train_lora_adapter_cardinal.py", line 126, in _cpu_moe_cvt
+    return result.to(target_device)
+RuntimeError: CUDA error: out of memory
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+CUDA error: out of memory
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+Error: Mxfp4Dequantize on tensors destined for model.layers.23.mlp.experts.gate_up_proj. Ckpt contains: 2
+
+
+
+Notes:
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+- CONVERSION:	originate from the conversion scheme
+Traceback (most recent call last):
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/modeling_utils.py", line 4529, in _finalize_model_loading
+    model._move_missing_keys_from_meta_to_device(
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/modeling_utils.py", line 4779, in _move_missing_keys_from_meta_to_device
+    value = torch.empty_like(param, device=param_device)
+  File "/home/jovyan/.local/lib/python3.10/site-packages/torch/_prims_common/wrappers.py", line 273, in _fn
+    result = fn(*args, **kwargs)
+  File "/home/jovyan/.local/lib/python3.10/site-packages/torch/_refs/__init__.py", line 4919, in empty_like
+    return torch.empty_permuted(
+RuntimeError: CUDA error: out of memory
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/jovyan/Cardinal-Reasoning/code/train_runner_cardinal_nokg.py", line 51, in <module>
+    main()
+  File "/home/jovyan/Cardinal-Reasoning/code/train_runner_cardinal_nokg.py", line 47, in main
+    train_main()
+  File "/home/jovyan/Cardinal-Reasoning/code/train_lora_adapter_cardinal.py", line 279, in main
+    model = AutoModelForCausalLM.from_pretrained(
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/models/auto/auto_factory.py", line 402, in from_pretrained
+    return model_class.from_pretrained(
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/modeling_utils.py", line 4369, in from_pretrained
+    loading_info = cls._finalize_model_loading(model, load_config, loading_info)
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/modeling_utils.py", line 4545, in _finalize_model_loading
+    log_state_dict_report(
+  File "/home/jovyan/.local/lib/python3.10/site-packages/transformers/utils/loading_report.py", line 273, in log_state_dict_report
+    raise RuntimeError(
+RuntimeError: We encountered some issues during automatic conversion of the weights. For details look at the `CONVERSION` entries of the above report!

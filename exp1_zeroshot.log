@@ -1,0 +1,11 @@
+nohup: ignoring input
+ERROR: an experiment is already running (PIDs: 6102 ).
+
+       Stop the RUNNER first -- killing only the python child is futile,
+       the runner just starts the next cell:
+         pkill -f run_base_experiments.sh
+         sleep 2
+         pkill -f 'exp[0-9]_.*\.py'
+
+       Then confirm nothing remains (must print nothing):
+         pgrep -af 'run_base_experiments|exp[0-9]_.*\.py'

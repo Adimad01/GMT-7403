@@ -1,0 +1,139 @@
+supervisor log: logs/supervisor-20260913-112216.log
+=== attempt 1 at 2026-09-13 11:22:16 ===
+    cgroup limit=68719476736 usage=221511680 failcnt=0
+    container pid 1 started Sun Sep 13 11:21:33 2026
+--- pass: zero_shot at 11:22:16 ---
+11:22:19  INFO     spatial_eval.model  patched mxfp4 dequantisation -> CPU (convert_moe_packed_tensors)
+11:22:20  INFO     spatial_eval.model  disabled caching_allocator_warmup (MIG OOM workaround)
+11:22:20  INFO     spatial_eval.model  loading openai/gpt-oss-20b (dtype=bfloat16, mxfp4_dequantize=True)
+11:22:24  INFO     accelerate.utils.modeling  We will use 90% of the memory on device 0 for storing the model, and 10% for the buffer to avoid OOM. You can set `max_memory` in to a higher value to use more memory (at your own risk).
+  clearing a stale lock from pid 481
+
+Loading checkpoint shards:   0%|                                                                             | 0/3 [00:00<?, ?it/s]Loading checkpoint shards:  33%|███████████████████████                                              | 1/3 [00:04<00:08,  4.00s/it]Loading checkpoint shards:  67%|██████████████████████████████████████████████                       | 2/3 [00:07<00:03,  3.95s/it]Loading checkpoint shards: 100%|█████████████████████████████████████████████████████████████████████| 3/3 [00:10<00:00,  3.25s/it]Loading checkpoint shards: 100%|█████████████████████████████████████████████████████████████████████| 3/3 [00:10<00:00,  3.44s/it]
+11:22:35  INFO     spatial_eval.model  model ready on cuda:0 (max input 130016 tokens)
+11:22:35  INFO     spatial_eval.runner  topological__zero_shot__seed1 | 236 rows total, 236 already done, 0 to run (0 retries)
+11:22:35  INFO     spatial_eval.runner  topological__zero_shot__seed1 | done: 236 ok, 0 failed, 0 unparsed, 0.0s
+11:22:35  INFO     spatial_eval.runner  cardinal__zero_shot__seed1 | 288 rows total, 288 already done, 0 to run (0 retries)
+11:22:35  INFO     spatial_eval.runner  cardinal__zero_shot__seed1 | done: 288 ok, 0 failed, 6 unparsed, 0.0s
+11:22:35  INFO     spatial_eval.runner  relative__zero_shot__seed1 | 290 rows total, 290 already done, 0 to run (0 retries)
+11:22:35  INFO     spatial_eval.runner  relative__zero_shot__seed1 | done: 290 ok, 0 failed, 1 unparsed, 0.0s
+
+  3 cells: 3 relations x 1 strategies x 1 seeds
+
+  [1/3] topological / zero_shot / seed 1
+  [2/3] cardinal / zero_shot / seed 1
+  [3/3] relative / zero_shot / seed 1
+
+==============================================================================
+  all cells completed
+==============================================================================
+
+--- pass: cot at 11:22:36 ---
+11:22:38  INFO     spatial_eval.model  patched mxfp4 dequantisation -> CPU (convert_moe_packed_tensors)
+11:22:40  INFO     spatial_eval.model  disabled caching_allocator_warmup (MIG OOM workaround)
+11:22:40  INFO     spatial_eval.model  loading openai/gpt-oss-20b (dtype=bfloat16, mxfp4_dequantize=True)
+11:22:43  INFO     accelerate.utils.modeling  We will use 90% of the memory on device 0 for storing the model, and 10% for the buffer to avoid OOM. You can set `max_memory` in to a higher value to use more memory (at your own risk).
+Loading checkpoint shards:   0%|                                                                             | 0/3 [00:00<?, ?it/s]Loading checkpoint shards:  33%|███████████████████████                                              | 1/3 [00:04<00:08,  4.01s/it]Loading checkpoint shards:  67%|██████████████████████████████████████████████                       | 2/3 [00:07<00:03,  3.95s/it]Loading checkpoint shards: 100%|█████████████████████████████████████████████████████████████████████| 3/3 [00:10<00:00,  3.25s/it]Loading checkpoint shards: 100%|█████████████████████████████████████████████████████████████████████| 3/3 [00:10<00:00,  3.44s/it]
+11:22:54  INFO     spatial_eval.model  model ready on cuda:0 (max input 130016 tokens)
+11:22:54  INFO     spatial_eval.runner  topological__cot__seed1 | 236 rows total, 236 already done, 0 to run (0 retries)
+11:22:54  INFO     spatial_eval.runner  topological__cot__seed1 | done: 236 ok, 0 failed, 0 unparsed, 0.0s
+11:22:54  INFO     spatial_eval.runner  cardinal__cot__seed1 | 288 rows total, 288 already done, 0 to run (0 retries)
+11:22:54  INFO     spatial_eval.runner  cardinal__cot__seed1 | done: 288 ok, 0 failed, 7 unparsed, 0.0s
+11:22:54  INFO     spatial_eval.runner  relative__cot__seed1 | 290 rows total, 242 already done, 48 to run (0 retries)
+11:28:48  INFO     spatial_eval.runner    relative__cot__seed1  10/48  running acc=60.7%
+11:34:33  INFO     spatial_eval.runner    relative__cot__seed1  20/48  running acc=59.9%
+11:39:43  INFO     spatial_eval.runner    relative__cot__seed1  30/48  running acc=60.7%
+11:45:11  INFO     spatial_eval.runner    relative__cot__seed1  40/48  running acc=59.6%
+11:49:53  INFO     spatial_eval.runner    relative__cot__seed1  48/48  running acc=59.7%
+11:49:53  INFO     spatial_eval.runner  relative__cot__seed1 | done: 290 ok, 0 failed, 4 unparsed, 1619.3s
+
+  3 cells: 3 relations x 1 strategies x 1 seeds
+
+  [1/3] topological / cot / seed 1
+  [2/3] cardinal / cot / seed 1
+  [3/3] relative / cot / seed 1
+
+==============================================================================
+  all cells completed
+==============================================================================
+
+--- pass: few_shot at 11:49:54 ---
+11:49:57  INFO     spatial_eval.model  patched mxfp4 dequantisation -> CPU (convert_moe_packed_tensors)
+11:49:58  INFO     spatial_eval.model  disabled caching_allocator_warmup (MIG OOM workaround)
+11:49:59  INFO     spatial_eval.model  loading openai/gpt-oss-20b (dtype=bfloat16, mxfp4_dequantize=True)
+11:50:02  INFO     accelerate.utils.modeling  We will use 90% of the memory on device 0 for storing the model, and 10% for the buffer to avoid OOM. You can set `max_memory` in to a higher value to use more memory (at your own risk).
+Loading checkpoint shards:   0%|                                                                             | 0/3 [00:00<?, ?it/s]Loading checkpoint shards:  33%|███████████████████████                                              | 1/3 [00:03<00:07,  3.97s/it]Loading checkpoint shards:  67%|██████████████████████████████████████████████                       | 2/3 [00:07<00:03,  3.94s/it]Loading checkpoint shards: 100%|█████████████████████████████████████████████████████████████████████| 3/3 [00:10<00:00,  3.24s/it]Loading checkpoint shards: 100%|█████████████████████████████████████████████████████████████████████| 3/3 [00:10<00:00,  3.43s/it]
+11:50:13  INFO     spatial_eval.model  model ready on cuda:0 (max input 130016 tokens)
+11:50:13  INFO     spatial_eval.runner  topological__few_shot__seed1 | 236 rows total, 236 already done, 0 to run (0 retries)
+11:50:13  INFO     spatial_eval.runner  topological__few_shot__seed1 | done: 236 ok, 0 failed, 0 unparsed, 0.0s
+11:50:13  INFO     spatial_eval.runner  cardinal__few_shot__seed1 | 288 rows total, 139 already done, 149 to run (0 retries)
+11:52:01  INFO     spatial_eval.runner    cardinal__few_shot__seed1  10/149  running acc=82.6%
+11:52:44  INFO     spatial_eval.runner    cardinal__few_shot__seed1  20/149  running acc=83.6%
+11:54:37  INFO     spatial_eval.runner    cardinal__few_shot__seed1  30/149  running acc=83.4%
+11:57:42  INFO     spatial_eval.runner    cardinal__few_shot__seed1  40/149  running acc=83.8%
+11:58:44  INFO     spatial_eval.runner    cardinal__few_shot__seed1  50/149  running acc=84.7%
+11:59:47  INFO     spatial_eval.runner    cardinal__few_shot__seed1  60/149  running acc=85.4%
+12:02:46  INFO     spatial_eval.runner    cardinal__few_shot__seed1  70/149  running acc=83.3%
+12:05:23  INFO     spatial_eval.runner    cardinal__few_shot__seed1  80/149  running acc=83.6%
+12:06:06  INFO     spatial_eval.runner    cardinal__few_shot__seed1  90/149  running acc=84.3%
+12:07:36  INFO     spatial_eval.runner    cardinal__few_shot__seed1  100/149  running acc=82.8%
+12:10:21  INFO     spatial_eval.runner    cardinal__few_shot__seed1  110/149  running acc=82.7%
+12:11:36  INFO     spatial_eval.runner    cardinal__few_shot__seed1  120/149  running acc=83.4%
+12:12:24  INFO     spatial_eval.runner    cardinal__few_shot__seed1  130/149  running acc=84.0%
+12:14:23  INFO     spatial_eval.runner    cardinal__few_shot__seed1  140/149  running acc=83.2%
+12:17:17  INFO     spatial_eval.runner    cardinal__few_shot__seed1  149/149  running acc=81.6%
+12:17:17  INFO     spatial_eval.runner  cardinal__few_shot__seed1 | done: 288 ok, 0 failed, 1 unparsed, 1623.8s
+12:17:17  INFO     spatial_eval.runner  relative__few_shot__seed1 | 290 rows total, 0 already done, 290 to run (0 retries)
+12:22:08  INFO     spatial_eval.runner    relative__few_shot__seed1  10/290  running acc=50.0%
+12:25:02  INFO     spatial_eval.runner    relative__few_shot__seed1  20/290  running acc=65.0%
+12:28:49  INFO     spatial_eval.runner    relative__few_shot__seed1  30/290  running acc=63.3%
+12:33:15  INFO     spatial_eval.runner    relative__few_shot__seed1  40/290  running acc=65.0%
+12:39:00  INFO     spatial_eval.runner    relative__few_shot__seed1  50/290  running acc=64.0%
+12:44:02  INFO     spatial_eval.runner    relative__few_shot__seed1  60/290  running acc=60.0%
+12:49:03  INFO     spatial_eval.runner    relative__few_shot__seed1  70/290  running acc=57.1%
+12:53:11  INFO     spatial_eval.runner    relative__few_shot__seed1  80/290  running acc=60.0%
+12:58:35  INFO     spatial_eval.runner    relative__few_shot__seed1  90/290  running acc=55.6%
+13:04:00  INFO     spatial_eval.runner    relative__few_shot__seed1  100/290  running acc=53.0%
+13:09:01  INFO     spatial_eval.runner    relative__few_shot__seed1  110/290  running acc=51.8%
+13:13:48  INFO     spatial_eval.runner    relative__few_shot__seed1  120/290  running acc=53.3%
+13:17:59  INFO     spatial_eval.runner    relative__few_shot__seed1  130/290  running acc=53.8%
+13:22:21  INFO     spatial_eval.runner    relative__few_shot__seed1  140/290  running acc=55.7%
+13:28:14  INFO     spatial_eval.runner    relative__few_shot__seed1  150/290  running acc=54.0%
+13:33:59  INFO     spatial_eval.runner    relative__few_shot__seed1  160/290  running acc=53.1%
+13:39:52  INFO     spatial_eval.runner    relative__few_shot__seed1  170/290  running acc=51.2%
+13:45:28  INFO     spatial_eval.runner    relative__few_shot__seed1  180/290  running acc=50.6%
+13:48:11  INFO     spatial_eval.runner    relative__few_shot__seed1  190/290  running acc=52.6%
+13:53:23  INFO     spatial_eval.runner    relative__few_shot__seed1  200/290  running acc=53.0%
+13:58:57  INFO     spatial_eval.runner    relative__few_shot__seed1  210/290  running acc=51.4%
+14:04:18  INFO     spatial_eval.runner    relative__few_shot__seed1  220/290  running acc=50.0%
+14:10:12  INFO     spatial_eval.runner    relative__few_shot__seed1  230/290  running acc=49.1%
+14:13:16  INFO     spatial_eval.runner    relative__few_shot__seed1  240/290  running acc=50.8%
+14:18:16  INFO     spatial_eval.runner    relative__few_shot__seed1  250/290  running acc=51.2%
+14:23:36  INFO     spatial_eval.runner    relative__few_shot__seed1  260/290  running acc=50.0%
+14:29:13  INFO     spatial_eval.runner    relative__few_shot__seed1  270/290  running acc=50.0%
+14:34:56  INFO     spatial_eval.runner    relative__few_shot__seed1  280/290  running acc=49.3%
+14:40:37  INFO     spatial_eval.runner    relative__few_shot__seed1  290/290  running acc=48.6%
+14:40:37  INFO     spatial_eval.runner  relative__few_shot__seed1 | done: 290 ok, 0 failed, 3 unparsed, 8600.7s
+
+  3 cells: 3 relations x 1 strategies x 1 seeds
+
+  [1/3] topological / few_shot / seed 1
+  [2/3] cardinal / few_shot / seed 1
+  [3/3] relative / few_shot / seed 1
+
+==============================================================================
+  all cells completed
+==============================================================================
+
+--- pass: tot at 14:40:38 ---
+14:40:41  INFO     spatial_eval.model  patched mxfp4 dequantisation -> CPU (convert_moe_packed_tensors)
+14:40:42  INFO     spatial_eval.model  disabled caching_allocator_warmup (MIG OOM workaround)
+14:40:43  INFO     spatial_eval.model  loading openai/gpt-oss-20b (dtype=bfloat16, mxfp4_dequantize=True)
+14:40:47  INFO     accelerate.utils.modeling  We will use 90% of the memory on device 0 for storing the model, and 10% for the buffer to avoid OOM. You can set `max_memory` in to a higher value to use more memory (at your own risk).
+Loading checkpoint shards:   0%|                                                                             | 0/3 [00:00<?, ?it/s]Loading checkpoint shards:  33%|███████████████████████                                              | 1/3 [00:04<00:08,  4.02s/it]Loading checkpoint shards:  67%|██████████████████████████████████████████████                       | 2/3 [00:07<00:03,  3.97s/it]Loading checkpoint shards: 100%|█████████████████████████████████████████████████████████████████████| 3/3 [00:10<00:00,  3.27s/it]Loading checkpoint shards: 100%|█████████████████████████████████████████████████████████████████████| 3/3 [00:10<00:00,  3.46s/it]
+14:40:57  INFO     spatial_eval.model  model ready on cuda:0 (max input 130016 tokens)
+14:40:57  INFO     spatial_eval.runner  topological__tot__seed1 | 236 rows total, 236 already done, 0 to run (0 retries)
+14:40:57  INFO     spatial_eval.runner  topological__tot__seed1 | done: 236 ok, 0 failed, 0 unparsed, 0.0s
+14:40:57  INFO     spatial_eval.runner  cardinal__tot__seed1 | 288 rows total, 0 already done, 288 to run (0 retries)
+14:44:53  INFO     spatial_eval.runner    cardinal__tot__seed1  10/288  running acc=100.0%
+14:49:25  INFO     spatial_eval.runner    cardinal__tot__seed1  20/288  running acc=95.0%
