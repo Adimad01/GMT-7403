@@ -1,0 +1,200 @@
+# Configuration of the Wikipedia spatial-relation corpus collection.
+# Every script reads this file; paths are relative to the project root.
+# Changing a value here and re-running the pipeline is the only supported way
+# to change the collection (no hidden constants in the code, except tokenizer
+# details documented in src/spatialcorpus/).
+
+project:
+  name: wikipedia-spatial-relations-corpus
+  version: "1.0"
+  language: en
+  wiki: en.wikipedia.org
+
+http:
+  # Generic descriptive User-Agent (no personal e-mail, as requested).
+  user_agent: "SpatialRelationsCorpus/1.0 (academic dataset preparation, Universite Laval geomatics PhD project{contact}) python-requests"
+  # Wikimedia rate limits (2026): a User-Agent WITHOUT contact information
+  # (e-mail or full URL) is "unidentified" and limited to 10 requests/min
+  # across Wikipedia + Wikidata; with a contact URL the limit is 200/min.
+  # Put a project URL here (no personal e-mail) to speed up the collection,
+  # and lower the min_interval_s values below accordingly (e.g. 0.4 s).
+  contact_url: null
+  timeout_s: 90
+  max_retries: 7
+  backoff_base_s: 3.0
+  backoff_max_s: 240
+
+mediawiki:
+  api: https://en.wikipedia.org/w/api.php
+  min_interval_s: 6.2      # 10 req/min shared Wikimedia budget (no contact URL)
+  maxlag: 5
+  search_limit: 20         # results per search query
+  title_batch: 50
+
+wikidata:
+  api: https://www.wikidata.org/w/api.php
+  min_interval_s: 6.2
+  batch: 50
+  # properties kept in the compact Wikidata record
+  properties:
+    P31: instance_of
+    P279: subclass_of
+    P131: located_in_admin
+    P17: country
+    P706: located_on_terrain
+    P361: part_of
+    P206: next_to_water
+    P4552: mountain_range
+    P30: continent
+    P625: coordinates
+    P402: osm_relation_id
+    P10689: osm_way_id
+    P11693: osm_node_id
+    P2043: length
+    P2046: area
+    P2044: elevation
+    P2048: height
+    P2049: width
+    P1566: geonames_id
+
+osm:
+  overpass_endpoints:
+    - https://overpass-api.de/api/interpreter
+    - https://overpass.private.coffee/api/interpreter
+    - https://maps.mail.ru/osm/tools/overpass/api/interpreter
+  overpass_min_interval_s: 2.0
+  # fallback when all Overpass endpoints fail for a batch (same wikidata-tag question, via SPARQL)
+  qlever_endpoint: https://qlever.dev/api/osm-planet
+  qlever_min_interval_s: 1.0
+  overpass_batch: 150
+  overpass_timeout_s: 180
+  osm_api: https://api.openstreetmap.org/api/0.6   # read-only fallback for elements by ID
+  osm_api_min_interval_s: 1.0
+  nominatim: https://nominatim.openstreetmap.org/search
+  nominatim_min_interval_s: 1.1                   # policy: max 1 req/s
+  nominatim_only_relation_arguments: true
+  # relations whose bounding box exceeds this area (deg^2) keep a bbox geometry only
+  max_relation_bbox_deg2: 1.0
+  # coherence thresholds between Wikidata P625 and OSM geometry
+  distance_ok_km: 5
+  distance_warn_km: 25
+
+collection:
+  # paragraphs collected per category before validation (pool), and the
+  # minimum number of validated paragraphs wanted per category
+  pool_target_per_category: 240
+  # explorer: how many infobox templates per topic are combined with each phrase
+  # (1 = first template only; raise for a deeper second round)
+  explorer_templates_per_topic: 1
+  final_target_per_category: 100
+  max_paragraphs_per_article_per_category: 2
+  min_paragraph_chars: 150
+  max_paragraph_chars: 4000
+  # pilot mode (scripts --pilot) uses these values instead
+  pilot_pool_per_category: 12
+
+# Topics are controlled through the infobox template of the article
+# (CirrusSearch hastemplate:), which gives a varied, traceable topic mix.
+topics:
+  city:
+    templates: ["Infobox settlement"]
+    nouns: [city, town, village, municipality, commune, comune, hamlet, community, settlement, borough, suburb, locality, parish, frazione]
+  river:
+    templates: ["Infobox river"]
+    nouns: [river, stream, creek, tributary, watercourse, brook]
+  lake:
+    templates: ["Infobox body of water", "Infobox lake"]
+    nouns: [lake, reservoir, loch, lagoon, pond, bay, strait, channel, sea, gulf, sound, fjord, estuary, canal, waterfall, falls]
+  mountain:
+    templates: ["Infobox mountain", "Infobox mountain range"]
+    nouns: [mountain, peak, summit, hill, volcano, massif, range, ridge, pass, glacier, mount, plateau]
+  road:
+    templates: ["Infobox road"]
+    nouns: [road, highway, route, motorway, freeway, expressway, street, avenue, trail]
+  landmark:
+    templates: ["Infobox building", "Infobox historic site", "Infobox bridge", "Infobox religious building", "Infobox church", "Infobox museum", "Infobox castle"]
+    nouns: [building, church, cathedral, castle, tower, bridge, monument, museum, palace, fort, fortress, temple, abbey, monastery, chapel, mosque, station, stadium, lighthouse, dam, house, site, square, airport, port, harbour, harbor, university, campus, cemetery, mine, garden, zoo, arena, theatre, hall, tunnel, wall, gate, mill]
+  region:
+    templates: ["Infobox protected area", "Infobox islands", "Infobox valley", "Infobox region", "Infobox country subdivision"]
+    nouns: [region, province, county, district, department, state, area, territory, island, valley, park, reserve, forest, archipelago, peninsula, coast, plain, desert, basin, country, wilderness, sanctuary, refuge, neighborhood, neighbourhood]
+
+# Search phrases per category (exact phrases, combined with every topic).
+# They only FIND candidate articles; the paragraph is kept only if the
+# lexicon below fires in it and validation accepts the relation.
+search_phrases:
+  topological: ['"located within"', '"is part of the"', '"borders"', '"bordered by"', '"crosses the"', '"straddles"', '"lies entirely within"', '"encompasses"']
+  metric: ['"km long"', '"area of"', '"m above sea level"', '"elevation of"', '"metres wide"', '"km from"', '"kilometres from"', '"miles long"']
+  cardinal: ['"north of"', '"south of"', '"east of"', '"west of"', '"northeast of"', '"southwest of"', '"to the north of"', '"bordered to the"']
+  relative_directional: ['"left bank of"', '"right bank of"', '"in front of the"', '"behind the"', '"opposite the"', '"above the"', '"below the"', '"on top of"']
+  approximate: ['"near the"', '"close to the"', '"not far from"', '"in the vicinity of"', '"far from"', '"on the outskirts of"', '"nearby"', '"short distance from"']
+  directional_motion: ['"flows through"', '"runs along"', '"across the"', '"towards the"', '"runs from"', '"flows into"', '"passes through"', '"via"']
+  relative: ['"between the"', '"adjacent to"', '"surrounded by"', '"next to the"', '"in the middle of"', '"in the heart of"', '"flanked by"', '"beside the"']
+
+# ---------------------------------------------------------------------------
+# Predicate balancing (scripts/10_balance_predicates.py)
+# Target for every predicate = the count of the most frequent predicate of its
+# category in the dataset version frozen in config/predicate_targets.yaml.
+# Exact phrases used to FIND articles for a predicate; the paragraph is kept
+# only if the lexicon trigger of that predicate fires in it.
+balance:
+  search_limit: 100                # results per phrase per round
+  max_paragraphs_per_article: 5
+  default_yield: 0.3               # accepted relations per trigger, when unknown
+  max_article_fetches: 4500        # API budget per run of the collector
+predicate_search_phrases:
+  # topological
+  within: ['"located within"', '"lies within"']
+  crosses: ['"crosses the"', '"spans the"', '"crossing the"']
+  touches: ['"is bordered by"', '"borders the"', '"bounded by"', '"shares a border with"', '"on the border of"']
+  part_of: ['"is part of the"', '"forms part of the"', '"part of the"']
+  contains: ['"encompasses"', '"contains the"', '"includes the"', '"encloses"']
+  overlaps: ['"straddles"', '"overlaps"', '"extends into"', '"straddling"']
+  disjoint: ['"just outside"', '"outside the city"', '"beyond the boundaries of"', '"outside of"']
+  intersects: ['"intersects"', '"intersects with"', '"intersecting"']
+  equals: ['"coterminous with"', '"coextensive with"', '"conterminous with"', '"coincides with"']
+  # metric
+  distance: ['"km from"']
+  length: ['"km long"', '"miles long"', '"length of"']
+  area: ['"area of"', '"hectares"', '"square kilometres"', '"acres"']
+  elevation: ['"above sea level"', '"elevation of"', '"altitude of"']
+  width: ['"metres wide"', '"km wide"', '"feet wide"', '"miles wide"', '"width of"']
+  height: ['"metres high"', '"feet high"', '"metres tall"', '"height of"', '"feet tall"']
+  depth: ['"depth of"', '"metres deep"', '"feet deep"', '"maximum depth"', '"m deep"']
+  # cardinal
+  north_of: ['"north of"', '"northern part of"', '"in the north of"', '"in northern"']
+  south_of: ['"south of"', '"to the south of"', '"southern part of"', '"in the south of"', '"in southern"']
+  east_of: ['"east of"', '"to the east of"', '"eastern part of"', '"in the east of"', '"in eastern"']
+  west_of: ['"west of"', '"to the west of"', '"western part of"', '"in the west of"', '"in western"']
+  southwest_of: ['"southwest of"', '"south-west of"', '"southwestern part of"', '"south-western part of"', '"in the southwest of"']
+  northeast_of: ['"northeast of"', '"north-east of"', '"northeastern part of"', '"north-eastern part of"', '"in the northeast of"']
+  northwest_of: ['"northwest of"', '"north-west of"', '"northwestern part of"', '"north-western part of"', '"in the northwest of"']
+  southeast_of: ['"southeast of"', '"south-east of"', '"southeastern part of"', '"south-eastern part of"', '"in the southeast of"']
+  # relative directional
+  opposite: ['"opposite the"', '"across from"']
+  right_of: ['"right bank of"', '"on the right side of"']
+  above: ['"above the"', '"atop"', '"on top of"', '"high above"']
+  left_of: ['"left bank of"', '"on the left side of"']
+  below: ['"below the"', '"beneath the"', '"underneath"']
+  in_front_of: ['"in front of the"', '"in front of"']
+  behind: ['"behind the"', '"at the back of"', '"at the rear of"']
+  # approximate
+  near: ['"near the"']
+  on_outskirts_of: ['"on the outskirts of"', '"on the fringes of"', '"on the periphery of"']
+  in_vicinity_of: ['"in the vicinity of"', '"in the environs of"', '"in the neighbourhood of"', '"in the surroundings of"']
+  around: ['"around the"', '"loops around"', '"winds around"']
+  far_from: ['"far from"', '"far away from"', '"distant from"', '"remote from"']
+  # directional / motion
+  through: ['"flows through"', '"passes through"']
+  into: ['"flows into"', '"empties into"', '"drains into"', '"discharges into"']
+  via: ['"via the"', '"via"']
+  from_to: ['"runs from"', '"flows from"', '"extends from"', '"stretches from"']
+  along: ['"runs along"', '"along the"', '"flows along"']
+  across: ['"across the"', '"runs across"', '"flows across"']
+  towards: ['"towards the"', '"toward the"', '"leads to"', '"heading towards"']
+  # relative
+  between: ['"between the"', '"located between"', '"lies between"']
+  next_to: ['"next to the"', '"beside the"', '"alongside the"']
+  adjacent_to: ['"adjacent to"', '"adjoining the"', '"abuts"']
+  in_middle_of: ['"in the middle of"', '"in the heart of"', '"in the centre of"', '"in the center of"']
+  flanked_by: ['"flanked by"', '"is flanked"']
+  surrounded_by: ['"surrounded by"', '"encircled by"', '"ringed by"', '"surrounds the"']

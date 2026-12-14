@@ -1,0 +1,203 @@
+# Spatial-relation trigger lexicon: one entry = one lexical trigger pattern.
+# Read together with config/category_criteria.md (the written criteria).
+#
+# Non-overlap rule: every pattern belongs to exactly ONE category. When the
+# matches of two patterns overlap in a paragraph, the LONGEST match wins
+# (ties: category order below). Single exception, by design: a cardinal
+# match nested inside a metric "distance" match ("14 km northwest of Turin")
+# is kept, and the phrase yields two relations (metric distance + cardinal
+# direction) that share the same reference entity.
+#
+# exclude_context: optional regex tested on the 80 characters before the trigger;
+# if it matches, the trigger is dropped (e.g. ranking "second tallest ... behind X").
+# Macros (expanded by src/spatialcorpus/lexicon.py): @DIR@, @NUM@, @HEDGE@,
+# @LEN@, @AREA@, @PAREN@, @NOUN@.
+# args (argument structure):
+#   obj_after           subject ... TRIGGER B
+#   obj_after_list      subject ... TRIGGER B1, B2 and B3   (one triple per Bi)
+#   obj_after_reverse   subject ... TRIGGER B  ->  (B, predicate, subject)
+#   obj_list_reverse    same as obj_after_reverse, list of Bs
+#   dir_reverse         "bordered by B to the north" / "to the north lies B" -> (B, north_of, subject)
+#   pair_and            subject ... TRIGGER B1 and B2        (ternary: object + object2)
+#   pair_from_to        subject ... from B1 to B2            (ternary)
+#   quantity            subject ... TRIGGER (number + unit)  (object is a quantity literal)
+#   quantity_obj        subject ... NUMBER UNIT (dir) of B   (distance with reference entity)
+# predicate may contain {dir} or {side}, filled from the named group.
+# case_sensitive: true is used for cardinal words so that proper names
+# ("North Sea", "West Virginia") do not fire.
+
+category_order: [metric, topological, cardinal, relative_directional, relative, approximate, directional_motion]
+
+macros:
+  DIR: '(?P<dir>north[- ]?east|north[- ]?west|south[- ]?east|south[- ]?west|north|south|east|west)'
+  NUM: '(?<![\d.,])(?P<num>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+,\d{1,2}(?![\d])|\d+(?:\.\d+)?)'
+  HEDGE: '(?:(?:about|approximately|approx\.|around|roughly|some|nearly|almost|over|under|more\s+than|less\s+than|just\s+over|just\s+under|up\s+to|c\.|circa|only)\s+)?'
+  LEN: '(?P<unit>kilometres|kilometers|kilometre|kilometer|km|metres|meters|metre|meter|m|miles|mile|mi|feet|foot|ft|yards|yd|nautical\s+miles|nmi)'
+  AREA: '(?P<unit>square\s+kilometres|square\s+kilometers|square\s+kilometre|km2|km²|sq\s+km|square\s+miles|square\s+mile|sq\s+mi|mi2|mi²|hectares|hectare|ha|acres|acre|square\s+metres|square\s+meters|m2|m²)'
+  PAREN: '(?:\s*\([^()]{0,40}\))?'
+  NOUN: '(?:city|town|village|hamlet|commune|comune|frazione|municipality|suburb|neighbourhood|neighborhood|district|county|parish|borough|settlement|locality|community|lake|reservoir|river|stream|creek|mountain|peak|hill|volcano|island|park|reserve|road|highway|motorway|route|street|bridge|church|cathedral|chapel|castle|fort|fortress|palace|tower|museum|monastery|abbey|temple|mosque|building|station|stadium|lighthouse|dam|region|province|department|state|valley|forest|glacier|bay|peninsula)'
+
+categories:
+
+  metric:
+    description: Quantitative spatial measure (distance, length, area, width, height/elevation/depth) stated with a number and a unit.
+    patterns:
+      - {id: met_distance, predicate: distance, args: quantity_obj,
+         regex: '@HEDGE@@NUM@\s?@LEN@\b@PAREN@\s+(?:(?:(?:to\s+the\s+)?@DIR@(?:wards?)?(?:-?(?:north|south|east|west))?\s+(?:of|from))|from|away\s+from|outside(?:\s+of)?|off|(?:up|down)stream\s+(?:of|from))\b'}
+      - {id: met_distance_at, predicate: distance, args: quantity_obj,
+         regex: '\bat\s+a\s+distance\s+of\s+@HEDGE@@NUM@\s?@LEN@\b@PAREN@\s+(?:from|of)\b'}
+      - {id: met_length_long, predicate: length, args: quantity,
+         regex: '@HEDGE@@NUM@\s?@LEN@\b@PAREN@\s+(?:long|in\s+length)\b'}
+      - {id: met_length_hyphen, predicate: length, args: quantity,
+         regex: '@NUM@[- ]@LEN@[- ]long\b'}
+      - {id: met_length_of, predicate: length, args: quantity,
+         regex: '\b(?:total\s+)?length\s+of\s+@HEDGE@@NUM@\s?@LEN@\b'}
+      - {id: met_length_verb, predicate: length, args: quantity,
+         regex: '\b(?:stretches|extends|runs|flows|winds|meanders|stretching|extending|running|flowing)\s+(?:for\s+)?@HEDGE@@NUM@\s?@LEN@\b'}
+      - {id: met_area_of, predicate: area, args: quantity,
+         regex: '\b(?:total\s+|surface\s+|land\s+)?area\s+of\s+@HEDGE@@NUM@\s?@AREA@'}
+      - {id: met_area_verb, predicate: area, args: quantity,
+         regex: '\b(?:covers|covering|occupies|occupying|spans|spanning|encompasses|encompassing)\s+(?:an\s+area\s+of\s+)?@HEDGE@@NUM@\s?@AREA@'}
+      - {id: met_area_hyphen, predicate: area, args: quantity,
+         regex: '@NUM@-@AREA@\b'}
+      - {id: met_area_in, predicate: area, args: quantity,
+         regex: '@NUM@\s?@AREA@@PAREN@\s+in\s+(?:area|size)\b'}
+      - {id: met_width, predicate: width, args: quantity,
+         regex: '@HEDGE@@NUM@\s?@LEN@\b@PAREN@\s+(?:wide|in\s+width|across)\b'}
+      - {id: met_width_of, predicate: width, args: quantity,
+         regex: '\b(?:width|breadth)\s+of\s+@HEDGE@@NUM@\s?@LEN@\b'}
+      - {id: met_elevation_of, predicate: elevation, args: quantity,
+         regex: '\b(?:elevation|altitude)\s+of\s+@HEDGE@@NUM@\s?@LEN@\b'}
+      - {id: met_asl, predicate: elevation, args: quantity,
+         regex: '@HEDGE@@NUM@\s?@LEN@\b@PAREN@\s+(?:above|below)\s+(?:mean\s+)?sea\s+level'}
+      - {id: met_height_of, predicate: height, args: quantity,
+         regex: '\b(?:height|prominence)\s+of\s+@HEDGE@@NUM@\s?@LEN@\b'}
+      - {id: met_height_adj, predicate: height, args: quantity,
+         regex: '@HEDGE@@NUM@\s?@LEN@\b@PAREN@\s+(?:high|tall|in\s+height)\b'}
+      - {id: met_rises_to, predicate: elevation, args: quantity,
+         regex: '\brises\s+to\s+(?:a\s+height\s+of\s+|an\s+elevation\s+of\s+)?@HEDGE@@NUM@\s?@LEN@\b'}
+      - {id: met_depth, predicate: depth, args: quantity,
+         regex: '\b(?:maximum\s+|mean\s+|average\s+|max\.\s+)?depth\s+of\s+@HEDGE@@NUM@\s?@LEN@\b'}
+      - {id: met_deep, predicate: depth, args: quantity,
+         regex: '@HEDGE@@NUM@\s?@LEN@\b@PAREN@\s+deep\b'}
+
+  topological:
+    description: Static set-theoretic or boundary relation between two places (containment, boundary contact, crossing, overlap, equality, disjointness), stated without a direction, a distance or a configuration word.
+    patterns:
+      - {id: top_located_in, predicate: within, args: obj_after,
+         regex: '\b(?:located|situated|lying|lies|lie|lay|sits|sitting|set|nestled|found|placed|positioned)\s+(?:entirely\s+|wholly\s+|completely\s+|fully\s+|partly\s+|partially\s+|mostly\s+|mainly\s+|largely\s+|primarily\s+|almost\s+entirely\s+)?(?:in|within|inside)\b(?!\s+the\s+(?:north|south|east|west|centre|center|middle|heart|vicinity))'}
+      - {id: top_noun_in, predicate: within, args: obj_after,
+         regex: '\b(?:a|an)\s+(?:[a-z-]+\s+){0,2}?@NOUN@\s+(?:located\s+|situated\s+)?in\b(?!\s+the\s+(?:north|south|east|west|centre|center|middle|heart|vicinity))'}
+      - {id: top_is_in, predicate: within, args: obj_after,
+         regex: '\b(?:is|are|was|were)\s+in\b(?=\s+(?:the\s+)?[A-Z])'}
+      - {id: top_within, predicate: within, args: obj_after,
+         regex: '\bwithin\b(?!\s+(?:\d|a\s+few|easy|walking|driving|reach|distance|sight|the\s+(?:vicinity|limits\s+of\s+the\s+possible)))'}
+      - {id: top_inside, predicate: within, args: obj_after, regex: '\binside\b'}
+      - {id: top_enclosed_by, predicate: within, args: obj_after,
+         regex: '\b(?:enclosed\s+by|contained\s+(?:with)?in|included\s+in)\b'}
+      - {id: top_part_of, predicate: part_of, args: obj_after,
+         regex: '\b(?:is|are|was|were|forms?|forming|became|becomes|remains|being)\s+(?:a\s+|an\s+|the\s+)?(?:[a-z]+\s+)?part\s+of\b'}
+      - {id: top_contains, predicate: contains, args: obj_after_list,
+         regex: '\b(?:contains|containing|encompasses|encompassing|encloses|enclosing|includes)\b(?!\s+(?:an\s+area|about|approximately|some|\d))'}
+      - {id: top_borders, predicate: touches, args: obj_after_list,
+         regex: '\b(?:borders(?:\s+on)?|bordering(?:\s+on)?|bordered\s+(?:by|on)|bounded\s+by|abutted\s+by|shares\s+(?:a\s+|its\s+)?(?:border|boundary|borders|boundaries)\s+with|sharing\s+(?:a\s+|its\s+)?(?:border|boundary)\s+with)\b'}
+      - {id: top_on_border_of, predicate: touches, args: obj_after,
+         regex: '\bon\s+the\s+(?:border|boundary|frontier)\s+(?:of|with)\b'}
+      # (on_boundary_between removed on user request: "on the border between A and B"
+      #  is now read by the relative pattern "between")
+      - {id: top_crosses, predicate: crosses, args: obj_after_list,
+         regex: '\b(?:crosses|crossing|spans|spanning)\b(?!\s+(?:an\s+area|about|approximately|some|\d))'}
+      - {id: top_intersects, predicate: intersects, args: obj_after_list,
+         regex: '\b(?:intersects|intersecting|intersects\s+with)\b'}
+      - {id: top_crossed_by, predicate: crosses, args: obj_list_reverse,
+         regex: '\b(?:crossed|intersected|spanned)\s+by\b'}
+      - {id: top_overlaps, predicate: overlaps, args: obj_after_list,
+         regex: '\b(?:overlaps|overlapping|straddles|straddling|extends\s+into|extending\s+into)\b'}
+      - {id: top_equals, predicate: equals, args: obj_after,
+         regex: '\b(?:coterminous|conterminous|coextensive|coincident|coincides)\s+with\b'}
+      - {id: top_outside, predicate: disjoint, args: obj_after,
+         regex: '\b(?:outside(?:\s+of)?|beyond\s+the\s+(?:limits|boundaries|borders)\s+of)\b'}
+
+  cardinal:
+    description: Absolute direction expressed with one of the 8 compass points (N, NE, E, SE, S, SW, W, NW), either relative to an external reference or as a part of the reference.
+    patterns:
+      - {id: car_dir_of, predicate: '{dir}_of', args: obj_after, case_sensitive: true,
+         regex: '\b(?:[Dd]ue\s+|[Jj]ust\s+|[Ii]mmediately\s+|[Dd]irectly\s+|[Ss]lightly\s+|[Ff]urther\s+|[Ff]arther\s+)?@DIR@(?:wards?)?\s+of\b'}
+      - {id: car_to_the_dir_of, predicate: '{dir}_of', args: obj_after, case_sensitive: true,
+         regex: '\b(?:[Tt]o|[Oo]n)\s+the\s+@DIR@(?:ern)?\s+(?:side\s+)?of\b'}
+      - {id: car_in_the_dir_of, predicate: '{dir}_of', args: obj_after, case_sensitive: true,
+         regex: '\b(?:[Ii]n|[Aa]t)\s+the\s+(?:far\s+)?@DIR@\s+of\b'}
+      - {id: car_part_of, predicate: '{dir}_of', args: obj_after, case_sensitive: true,
+         regex: '\b@DIR@(?:ern|ernmost)?\s+(?:part|parts|end|edge|shore|shores|side|tip|half|portion|corner|coast|bank|slope|slopes|flank|reaches|section|extremity|limit|outskirts|suburbs|fringe)\s+of\b'}
+      - {id: car_in_dirern, predicate: '{dir}_of', args: obj_after, case_sensitive: true,
+         regex: '\bin\s+(?:far\s+)?@DIR@ern\b(?=\s+[A-Z])'}
+      - {id: car_bounded_dir_by, predicate: '{dir}_of', args: obj_list_reverse, case_sensitive: true,
+         regex: '\b(?:bounded|bordered|delimited|limited)\s+(?:to|on)\s+the\s+@DIR@\s+by\b'}
+      - {id: car_to_the_dir, predicate: '{dir}_of', args: dir_reverse, case_sensitive: true,
+         regex: '\b(?:[Tt]o|[Oo]n)\s+the\s+@DIR@\b(?!\s+(?:of|side|bank|shore|coast|by|end|part)\b)(?!-)'}
+      # "B in the north" (inside the subject): (B, north_of, subject)
+      # Internal forms ("in the north of", "northern part of", "in northern X") were merged
+      # into {dir}_of on user request; they keep their pattern_id and qualifier "inside_reference".
+      - {id: car_in_the_dir_rev, predicate: '{dir}_of', args: dir_reverse, case_sensitive: true,
+         regex: '\b[Ii]n\s+the\s+@DIR@\b(?!\s+(?:of|side|bank|shore|coast|by|end|part)\b)(?!-)'}
+
+  relative_directional:
+    description: Direction defined relative to the reference object or to an observer (left/right, front/behind, above/below, opposite), not to the compass.
+    patterns:
+      - {id: rd_side_bank, predicate: '{side}_of', args: obj_after,
+         regex: '\b(?:on|along|from|at|by|to)\s+the\s+(?P<side>left|right)(?:-hand)?\s+(?:bank|side|shore|hand\s+side)\s+of\b'}
+      - {id: rd_side_of, predicate: '{side}_of', args: obj_after,
+         regex: '\b(?:on|to)\s+the\s+(?P<side>left|right)\s+of\b'}
+      - {id: rd_front, predicate: in_front_of, args: obj_after, regex: '\bin\s+front\s+of\b'}
+      - {id: rd_behind, predicate: behind, args: obj_after,
+         regex: '\b(?:behind|at\s+the\s+(?:back|rear)\s+of)\b',
+         exclude_context: '\b(?:second|third|fourth|fifth|sixth|most|largest|tallest|highest|biggest|populous|ranked|ranks|rank|place|places|only|slightly|just|far|well|lagging|trailing|finished|finishing|votes)\b[^.;]{0,60}$'}
+      - {id: rd_above, predicate: above, args: obj_after,
+         regex: '\b(?:high\s+above|above|atop|on\s+top\s+of)\b(?!\s+(?:mean\s+)?sea\s+level)'}
+      - {id: rd_below, predicate: below, args: obj_after,
+         regex: '\b(?:below|beneath|underneath)\b(?!\s+(?:mean\s+)?sea\s+level)'}
+      - {id: rd_opposite, predicate: opposite, args: obj_after,
+         regex: '\b(?:opposite|across\s+from|on\s+the\s+(?:opposite|other|far)\s+(?:side|bank|shore)\s+(?:of|from))\b'}
+
+  approximate:
+    description: Vague proximity or remoteness without a number (near, close to, far from, around, in the vicinity of, on the outskirts of).
+    patterns:
+      - {id: app_near, predicate: near, args: obj_after,
+         regex: '\b(?:near|nearer|nearby|close\s+to|closer\s+to|very\s+close\s+to|not\s+far\s+from|not\s+far\s+away\s+from|a\s+short\s+distance\s+(?:from|away\s+from)|within\s+(?:easy\s+|walking\s+|driving\s+)?(?:reach|distance)\s+of)\b'}
+      - {id: app_far, predicate: far_from, args: obj_after,
+         regex: '\b(?:far\s+from|far\s+away\s+from|remote\s+from|distant\s+from)\b'}
+      - {id: app_around, predicate: around, args: obj_after, regex: '\baround\b'}
+      - {id: app_vicinity, predicate: in_vicinity_of, args: obj_after,
+         regex: '\b(?:in|within)\s+the\s+(?:vicinity|neighbourhood|neighborhood|environs|surroundings)\s+of\b'}
+      - {id: app_outskirts, predicate: on_outskirts_of, args: obj_after,
+         regex: '\b(?:on|at|in)\s+the\s+(?:outskirts|fringes?|periphery)\s+of\b'}
+
+  directional_motion:
+    description: Path or movement of a figure (or the course of a linear feature) with respect to a reference (towards, along, across, through, into, via, from ... to).
+    patterns:
+      - {id: mot_towards, predicate: towards, args: obj_after,
+         regex: '\b(?:towards|toward|leads\s+to|leading\s+to|heads\s+to|heading\s+to)\b'}
+      - {id: mot_along, predicate: along, args: obj_after, regex: '\balong\b(?!\s+with\b)(?!side)'}
+      - {id: mot_across, predicate: across, args: obj_after, regex: '\bacross\b(?!\s+from\b)'}
+      - {id: mot_through, predicate: through, args: obj_after_list,
+         regex: '\b(?:through|traverses|traversing|traverse)\b'}
+      - {id: mot_via, predicate: via, args: obj_after_list, regex: '\bvia\b'}
+      - {id: mot_into, predicate: into, args: obj_after,
+         regex: '\b(?:flows|flowing|flowed|flow|empties|emptying|emptied|drains|draining|drained|discharges|discharging|runs|running|continues|continuing)\s+(?:[a-z]+\s+)?into\b'}
+      - {id: mot_from_to, predicate: from_to, args: pair_from_to, regex: '\bfrom\b'}
+
+  relative:
+    description: Configuration of a figure with respect to one or several references (between, adjacent to, next to, surrounded by, flanked by, in the middle of).
+    patterns:
+      - {id: rel_between, predicate: between, args: pair_and, regex: '\bbetween\b'}
+      - {id: rel_adjacent, predicate: adjacent_to, args: obj_after,
+         regex: '\b(?:adjacent\s+to|adjoining|adjoins|abuts|abutting)\b'}
+      - {id: rel_next_to, predicate: next_to, args: obj_after,
+         regex: '\b(?:next\s+to|beside|alongside)\b'}
+      - {id: rel_surrounded, predicate: surrounded_by, args: obj_after_list,
+         regex: '\b(?:surrounded|encircled|ringed|hemmed\s+in)\s+by\b'}
+      - {id: rel_surrounds, predicate: surrounded_by, args: obj_list_reverse,
+         regex: '\b(?:surrounds|encircles)\b'}
+      - {id: rel_flanked, predicate: flanked_by, args: obj_after_list, regex: '\bflanked\s+by\b'}
+      - {id: rel_middle, predicate: in_middle_of, args: obj_after,
+         regex: '\b(?:in|at)\s+the\s+(?:middle|centre|center|heart|midst)\s+of\b'}
