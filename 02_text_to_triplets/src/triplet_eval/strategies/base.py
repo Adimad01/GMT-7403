@@ -85,8 +85,9 @@ class Strategy(ABC):
             f = ctx.kg.get(name)
             if not f:
                 continue
-            bits = [f.get("kind", "place"),
-                    f"centre {f['lat']:.2f}, {f['lon']:.2f}"]
+            bits = [f.get("kind", "place")]
+            if f.get("lat") is not None:     # entities without a verified geometry carry their type only
+                bits.append(f"centre {f['lat']:.2f}, {f['lon']:.2f}")
             if f.get("extent_km"):
                 bits.append(f"extent {f['extent_km'][0]}x{f['extent_km'][1]} km")
             if f.get("bbox"):
