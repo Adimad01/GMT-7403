@@ -1,17 +1,14 @@
-# Runtime dependencies for the GPU cluster.
-#
-# torch is deliberately NOT pinned: it ships with the cluster image
-# (2.5.1+cu121) and reinstalling it risks breaking the MIG-capable CUDA build.
-
-transformers>=4.55,<5      # 4.55 introduced gpt-oss + MXFP4. 5.x replaced the
-                           # loader; the dequantisation patch no longer applies
-                           # and loading fails on MIG with an NVML assert.
-huggingface-hub>=0.34,<1.0 # transformers 4.57 requires >=0.34; pip has been
-                           # seen resolving it down to 0.16.4, breaking download
+# Runtime dependencies for the GPU server (torch ships with the cluster image; do not pin it).
+transformers>=4.55,<5      # gpt-oss + MXFP4; 5.x breaks the MIG loader (see archive README)
+huggingface-hub>=0.34,<1.0
 accelerate>=1.0,<2
 safetensors>=0.4
-peft>=0.11,<1              # LoRA. Only needed to fine-tune or to evaluate an
-                           # adapter; the base-model arms do not import it.
+peft>=0.11,<1              # LoRA specialists (step 2)
 
-# The evaluation, metrics and reporting code is standard library only, so
-# analysis runs on a machine with no ML stack at all.
+# Geometry and graph (steps 1, 3, 5)
+shapely>=2.0
+networkx>=3.0
+requests>=2.31
+
+# MCP tool server (step 5)
+mcp>=1.0
