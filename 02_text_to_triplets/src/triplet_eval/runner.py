@@ -20,7 +20,7 @@ import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import LOGS_DIR, RunConfig
+from .config import LOGS_DIR, PROMPT_VERSION, RunConfig
 from .data import load_kg, load_demos, load_examples, labels_for
 from .model import Backend, build_backend
 from .strategies import Context, get_strategy
@@ -277,6 +277,8 @@ def run_cell(cfg: RunConfig, backend: Backend | None = None,
         "model": backend.describe(),
         "eval_manifest_sha256": eval_hash,
         "fewshot_manifest_sha256": demo_hash,
+        "prompt_version": PROMPT_VERSION,
+        "labels": labels,
         "n_examples": len(examples),
         "n_completed": sum(1 for r in final.values() if r.get("status") == "ok"),
         "n_failed": sum(1 for r in final.values() if r.get("status") == "error"),

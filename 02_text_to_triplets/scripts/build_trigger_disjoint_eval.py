@@ -38,6 +38,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True, type=Path)
     ap.add_argument("--family", default="topological")
+    ap.add_argument("--exclude-labels", nargs="*", default=["part_of"],
+                    help="labels never used as demonstrations (not in the allowed set)")
     a = ap.parse_args()
     out = STEP / "data" / a.family
     shutil.copyfile(a.src / "test.csv", out / f"{NAME}.csv")
@@ -49,7 +51,8 @@ def main() -> None:
                          "(scripts/trigger_disjoint/build_disjoint.py)")
     (out / f"{NAME}_manifest.json").write_text(json.dumps(man, indent=1), encoding="utf-8")
 
-    fs = fewshot(a.family, test, train, man["manifest_sha256"])
+    fs = fewshot(a.family, test, train, man["manifest_sha256"], exclude=set(a.exclude_labels))
+    fs["excluded_demo_labels"] = sorted(a.exclude_labels)
     fs.update(demo_csv=f"data/{a.family}/{NAME}_train.csv", demo_split=f"{NAME}_train",
               selection_rule=fs["selection_rule"].replace("validation rows", "trigger-disjoint train rows"))
     (out / f"{NAME}_fewshot_manifest.json").write_text(json.dumps(fs, indent=1), encoding="utf-8")

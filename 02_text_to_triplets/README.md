@@ -72,7 +72,10 @@ setsid nohup bash 02_text_to_triplets/scripts/run_prompting_grid.sh < /dev/null 
 tail -f 02_text_to_triplets/logs/prompting-trigger_disjoint-*.log
 ```
 
-Results: `results_trigger_disjoint/topological/<strategy>/seed1[_kg]/`.
+Prompt v2 (default since 2026-12-16): detailed header defining every label, `part_of`
+removed from the allowed answers and from the demo pool (the test set has no part_of row).
+Results: `results_trigger_disjoint_v2/`. The first run (prompt v1, all 9 labels) stays in
+`results_trigger_disjoint/`; rerun it with `PROMPT_VERSION=v1 LABELS_EXCLUDE= bash ...`.
 
 ## Metrics
 

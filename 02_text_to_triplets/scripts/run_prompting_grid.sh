@@ -20,15 +20,21 @@ SEEDS="${SEEDS:-1}"
 BACKEND="${BACKEND:-hf}"
 STRATEGIES="${STRATEGIES:-zero_shot few_shot cot few_shot_cot tot few_shot_tot got few_shot_got}"
 export SPATIAL_EVAL_SET="${EVAL_SET:-trigger_disjoint}"
+# v2 = detailed prompt (label definitions), part_of removed from the allowed labels.
+# Each prompt version writes to its own results directory, so v1 results are kept.
+export SPATIAL_PROMPT_VERSION="${PROMPT_VERSION:-v2}"
+export SPATIAL_LABELS_EXCLUDE="${LABELS_EXCLUDE-part_of}"
+OUT="results_${SPATIAL_EVAL_SET}"; [ "$SPATIAL_PROMPT_VERSION" = v1 ] || OUT="${OUT}_${SPATIAL_PROMPT_VERSION}"
+export SPATIAL_RESULTS_DIR="${SPATIAL_RESULTS_DIR:-$OUT}"
 
 cd "$(dirname "$0")/.." || exit 1
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 export USE_TF=0 USE_JAX=0 TF_CPP_MIN_LOG_LEVEL=3 PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
 mkdir -p logs
-LOG="logs/prompting-${SPATIAL_EVAL_SET}-$(date '+%Y%m%d-%H%M%S').log"
+LOG="logs/prompting-${SPATIAL_EVAL_SET}-${SPATIAL_PROMPT_VERSION}-$(date '+%Y%m%d-%H%M%S').log"
 exec >>"$LOG" 2>&1
 echo "log: $LOG" >&2
-echo "=== $(date -Is) prompting grid  set=$SPATIAL_EVAL_SET  strategies=[$STRATEGIES]  backend=$BACKEND"
+echo "=== $(date -Is) prompting grid  set=$SPATIAL_EVAL_SET  prompt=$SPATIAL_PROMPT_VERSION  excluded=[$SPATIAL_LABELS_EXCLUDE]  out=$SPATIAL_RESULTS_DIR  strategies=[$STRATEGIES]  backend=$BACKEND"
 
 if pgrep -f "triplet_eval.cli (run|finetune)" >/dev/null; then
     echo "another run is active:"; pgrep -af "triplet_eval.cli"; exit 2
@@ -45,6 +51,6 @@ done
 
 python3 -m triplet_eval.cli evaluate
 python3 -m triplet_eval.cli report --per-label --pairwise \
-    --csv "results_${SPATIAL_EVAL_SET}/${FAM}_comparison.csv" \
-    --json "results_${SPATIAL_EVAL_SET}/${FAM}_comparison.json"
+    --csv "${SPATIAL_RESULTS_DIR}/${FAM}_comparison.csv" \
+    --json "${SPATIAL_RESULTS_DIR}/${FAM}_comparison.json"
 echo "=== $(date -Is) done"

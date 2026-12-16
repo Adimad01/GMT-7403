@@ -12,6 +12,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
+from ..config import PROMPT_VERSION
 from ..data import Demo, Example
 from ..parsing import parse_label
 
@@ -62,8 +63,50 @@ class Strategy(ABC):
         noun = {"topological": "topological relation",
                 "cardinal": "cardinal direction",
                 "relative": "relative direction"}[relation]
+        if PROMPT_VERSION == "v2" and relation == "topological":
+            return Strategy.detailed_header(labels)
         return (f"You are given a description of the spatial arrangement of two "
                 f"places. Identify the {noun} that holds between them.\n\n"
+                f"Allowed answers: {', '.join(labels)}\n")
+
+    # Geometric definitions only. They deliberately avoid the indicator words held
+    # out for the trigger-disjoint test set (encompass, enclose, span, coextensive,
+    # extend, into, overlap, bound, within, inside, sits), so the definitions cannot
+    # hand the model the test trigger phrases; the label names themselves remain.
+    TOPOLOGICAL_DEFINITIONS = {
+        "within": "the subject lies entirely in the interior of the object; the object "
+                  "is the larger, surrounding place (a town in a district).",
+        "contains": "the object lies entirely in the interior of the subject; the subject "
+                    "is the larger, surrounding place (a district and one of its towns). "
+                    "The reverse of within.",
+        "part_of": "the subject is a component or subdivision of the object, a piece of a "
+                   "larger whole rather than merely located in it.",
+        "touches": "the two places share a common border or edge but no area; they are "
+                   "neighbours or adjacent.",
+        "crosses": "a linear feature (river, road, railway, pipeline, border line) runs "
+                   "through or across the other place, entering on one side and leaving "
+                   "on another.",
+        "intersects": "two linear features meet or cross each other at a point, such as a "
+                      "road junction or a river meeting a road.",
+        "overlaps": "the two areas share part of their area, but each also has area outside "
+                    "the other; neither is fully in the interior of the other.",
+        "disjoint": "the two places have no point in common; they are separate.",
+        "equals": "the two places occupy the same area: the same boundary under two names.",
+    }
+
+    @staticmethod
+    def detailed_header(labels: list[str]) -> str:
+        defs = "\n".join(f"- {l}: {Strategy.TOPOLOGICAL_DEFINITIONS[l]}" for l in labels)
+        return ("You are an expert in geographic information science. You are given a "
+                "sentence from Wikipedia that describes how two places are arranged in "
+                "space, and you must identify the topological relation between them.\n\n"
+                "The relation is read from the SUBJECT to the OBJECT: 'A within B' means A "
+                "lies in the interior of B, which is not the same as 'B within A'. Base your "
+                "answer on what the sentence says about these two places, using what you "
+                "know about the kind of place each one is (city, region, river, road, ...) "
+                "to settle doubts. When several labels seem possible, choose the most "
+                "specific one the sentence supports.\n\n"
+                f"Allowed answers, with their meaning:\n{defs}\n\n"
                 f"Allowed answers: {', '.join(labels)}\n")
 
     @staticmethod
