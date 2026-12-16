@@ -53,6 +53,34 @@ Strategies (same prompts as phase 1): `zero_shot`, `few_shot` (3 demos from val)
 OSM geometry (`kg_*.json`). Administrative containment and Wikidata descriptions are left
 out on purpose: they often state the answer ("city in the Western Cape").
 
+## Prompting grid on the trigger-disjoint test set
+
+Base gpt-oss-20b (no LoRA), 16 cells on the 211 test rows of the split whose train and
+test share **no spatial-relation indicator word** (`scripts/trigger_disjoint/`, val dropped):
+
+| | sentence | sentence + OSM attributes (`--kg-mode input`) |
+|---|---|---|
+| zero-shot | `zero_shot`, `cot`, `tot`, `got` | same four |
+| few-shot (3 demos from the trigger-disjoint train rows) | `few_shot`, `few_shot_cot`, `few_shot_tot`, `few_shot_got` | same four |
+
+`few_shot_cot/tot/got` are `cot/tot/got` with the `few_shot` worked examples after the
+task header; nothing else changes. OSM attributes cover 223 of the 348 test entities.
+
+```bash
+python3 02_text_to_triplets/scripts/build_trigger_disjoint_eval.py --src <split dir>   # already done, files committed
+setsid nohup bash 02_text_to_triplets/scripts/run_prompting_grid.sh < /dev/null &
+tail -f 02_text_to_triplets/logs/prompting-trigger_disjoint-*.log
+```
+
+Prompt v2 (default since 2026-12-16): detailed header defining every label, `part_of`
+removed from the allowed answers and from the demo pool (the test set has no part_of row).
+Results: `results_trigger_disjoint_v2/`. The first run (prompt v1, all 9 labels) stays in
+`results_trigger_disjoint/`; rerun it with `PROMPT_VERSION=v1 LABELS_EXCLUDE= KG_MODES="none input" bash ...`.
+The facts arm is now `--kg-mode full` (`scripts/build_full_kg.py`): OSM geometry summary and
+tags plus Wikidata (instance of, country, continent, area, length, elevation, ...). Located in,
+part of, shares border with, next to water, descriptions and aliases are left out, and any
+fact naming the other place of the question is dropped at prompt time.
+
 ## Metrics
 
 Accuracy with 95 % Wilson interval, macro-F1, per-label precision / recall / F1,

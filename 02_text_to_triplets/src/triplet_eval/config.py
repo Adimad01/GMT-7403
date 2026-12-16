@@ -40,6 +40,15 @@ LABELS = {
     "relative": ["left_of", "right_of", "in_front_of", "behind", "next_to"],
 }
 
+# Prompt wording. "v1" is the original header; "v2" adds a definition of every
+# label and how to read the question (strategies/base.py). Labels can be taken out
+# of the allowed set for a whole run, e.g. part_of on the trigger-disjoint test set,
+# which holds no part_of row. Both are written into every run.json.
+PROMPT_VERSION = os.environ.get("SPATIAL_PROMPT_VERSION", "v1").strip() or "v1"
+LABELS_EXCLUDE = tuple(x for x in os.environ.get("SPATIAL_LABELS_EXCLUDE", "").replace(",", " ").split() if x)
+for _r in LABELS:
+    LABELS[_r] = [l for l in LABELS[_r] if l not in LABELS_EXCLUDE]
+
 # All three relations now share one schema. Topological used to carry its own
 # column names, left over from a corpus that was replaced; the map is kept
 # because reading through it costs nothing and the next schema change will not
@@ -99,7 +108,7 @@ class RunConfig:
         are the comparison, and resume would otherwise treat one as a partial
         copy of the other and skip the work.
         """
-        kg = "_kg" if self.model.kg_mode not in ("none", "", None) else ""
+        kg = {"none": "", "": "", None: "", "full": "_kgfull"}.get(self.model.kg_mode, "_kg")
         if not self.model.adapter:
             return kg
         # Which adapter answered has to be in the path, or a cross-family run
