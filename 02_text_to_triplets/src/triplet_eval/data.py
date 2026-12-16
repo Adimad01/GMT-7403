@@ -156,14 +156,18 @@ def load_demos(relation: str,
     seen, which is what makes the strategy comparable across the arms. The two
     are separate manifests and separate result cells; never merge their numbers.
     """
-    if EVAL_SET != "eval":
-        raise ManifestError(
-            f"few-shot demonstrations are pinned to the main evaluation set; the "
-            f"'{EVAL_SET}' set has none. Run it with zero_shot, cot, tot or got.")
     if source not in ("train", "eval"):
         raise ValueError(f"unknown demo source {source!r}; use 'train' or 'eval'")
-    name = ("fewshot_manifest.json" if source == "train"
-            else "fewshot_manifest_eval.json")
+    if EVAL_SET != "eval":
+        # Another evaluation set (e.g. trigger_disjoint) carries its own demo
+        # map, drawn from its own training pool, named after the set.
+        if source != "train":
+            raise ManifestError(
+                f"the '{EVAL_SET}' set has train-pool demonstrations only")
+        name = f"{EVAL_SET}_fewshot_manifest.json"
+    else:
+        name = ("fewshot_manifest.json" if source == "train"
+                else "fewshot_manifest_eval.json")
     path = relation_dir(relation) / name
     if not path.exists():
         hint = ("scripts/build_splits.py" if source == "train"
@@ -183,6 +187,8 @@ def load_demos(relation: str,
     # adapter is fitted on and no arm is scored on, so few-shot is comparable
     # across base and fine-tuned arms without demonstrating scored rows.
     pool_name = "val.csv" if source == "train" else "eval.csv"
+    if EVAL_SET != "eval":
+        pool_name = Path(manifest["demo_csv"]).name
     train = _read_csv(relation_dir(relation) / pool_name)
 
     demos: dict[str, list[Demo]] = {}

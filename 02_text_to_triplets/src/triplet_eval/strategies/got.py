@@ -53,7 +53,7 @@ class GraphOfThought(Strategy):
             "Which labels are clearly impossible here, and why? Do not commit to "
             "a final one.",
         ]
-        return (self.task_header(ctx.relation, ctx.labels)
+        return (self.head(ex, ctx)
                 + "\n" + self.question(ex, ctx)
                 + f"\nPartial analysis {i + 1}. {facets[i % len(facets)]}\n"
                   "Answer in at most three sentences.\n")
@@ -61,7 +61,7 @@ class GraphOfThought(Strategy):
     def _synthesis_prompt(self, ex: Example, ctx: Context, thoughts: list[str]) -> str:
         nodes = "\n\n".join(f"Thought {i + 1}: {t[:THOUGHT_CHARS]}"
                             for i, t in enumerate(thoughts))
-        return (self.task_header(ctx.relation, ctx.labels)
+        return (self.head(ex, ctx)
                 + "\n" + self.question(ex, ctx)
                 + "\nThree partial analyses were produced. None is a final answer.\n\n"
                 + nodes

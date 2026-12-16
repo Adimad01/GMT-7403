@@ -31,7 +31,7 @@ class TreeOfThought(Strategy):
             "Reason by elimination: rule out every label that cannot hold, and see "
             "what survives.",
         ]
-        return (self.task_header(ctx.relation, ctx.labels)
+        return (self.head(ex, ctx)
                 + "\n" + self.question(ex, ctx)
                 + f"\nApproach {i + 1}: {angles[i % len(angles)]}\n"
                   "Give a short justification, then commit to one label.\n"
@@ -54,7 +54,7 @@ class TreeOfThought(Strategy):
             f"Its reasoning: {raw.strip()[:600]}"
             for i, (lab, raw) in enumerate(candidates))
 
-        adjudicate = (self.task_header(ctx.relation, ctx.labels)
+        adjudicate = (self.head(ex, ctx)
                       + "\n" + self.question(ex, ctx)
                       + "\nThree independent analyses were produced:\n\n"
                       + summary

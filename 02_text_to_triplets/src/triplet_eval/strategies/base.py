@@ -111,6 +111,30 @@ class Strategy(ABC):
                 f"the object?\n")
 
     @staticmethod
+    def demo_block(ex: Example, ctx: "Context") -> str:
+        """The pinned worked examples for this row, or nothing.
+
+        Same text as the few_shot prompt. Empty whenever the strategy loaded no
+        demonstrations, so the zero-shot strategies are unchanged byte for byte.
+        """
+        if not ctx.demos:
+            return ""
+        demos = ctx.demos.get(ex.key)
+        if not demos:
+            raise RuntimeError(
+                f"no pinned demonstrations for row {ex.row_index}. The few-shot "
+                "manifest is out of sync with the eval manifest.")
+        blocks = [f"Description: {d.text}\n"
+                  f"Subject: {d.subject}\n"
+                  f"Object: {d.target}\n"
+                  f"ANSWER: {d.label}\n" for d in demos]
+        return "\nWorked examples:\n\n" + "\n".join(blocks) + "\nNow the new case.\n"
+
+    def head(self, ex: Example, ctx: "Context") -> str:
+        """Task header, then the worked examples when this strategy has any."""
+        return self.task_header(ctx.relation, ctx.labels) + self.demo_block(ex, ctx)
+
+    @staticmethod
     def answer_instruction() -> str:
         return ("End your reply with a single line in exactly this form:\n"
                 "ANSWER: <label>\n")

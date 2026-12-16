@@ -53,6 +53,27 @@ Strategies (same prompts as phase 1): `zero_shot`, `few_shot` (3 demos from val)
 OSM geometry (`kg_*.json`). Administrative containment and Wikidata descriptions are left
 out on purpose: they often state the answer ("city in the Western Cape").
 
+## Prompting grid on the trigger-disjoint test set
+
+Base gpt-oss-20b (no LoRA), 16 cells on the 211 test rows of the split whose train and
+test share **no spatial-relation indicator word** (`scripts/trigger_disjoint/`, val dropped):
+
+| | sentence | sentence + OSM attributes (`--kg-mode input`) |
+|---|---|---|
+| zero-shot | `zero_shot`, `cot`, `tot`, `got` | same four |
+| few-shot (3 demos from the trigger-disjoint train rows) | `few_shot`, `few_shot_cot`, `few_shot_tot`, `few_shot_got` | same four |
+
+`few_shot_cot/tot/got` are `cot/tot/got` with the `few_shot` worked examples after the
+task header; nothing else changes. OSM attributes cover 223 of the 348 test entities.
+
+```bash
+python3 02_text_to_triplets/scripts/build_trigger_disjoint_eval.py --src <split dir>   # already done, files committed
+setsid nohup bash 02_text_to_triplets/scripts/run_prompting_grid.sh < /dev/null &
+tail -f 02_text_to_triplets/logs/prompting-trigger_disjoint-*.log
+```
+
+Results: `results_trigger_disjoint/topological/<strategy>/seed1[_kg]/`.
+
 ## Metrics
 
 Accuracy with 95 % Wilson interval, macro-F1, per-label precision / recall / F1,
