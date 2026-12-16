@@ -207,7 +207,10 @@ def run_cell(cfg: RunConfig, backend: Backend | None = None,
 
     # The facts are loaded once per cell, not per row: the store is small and
     # the same for every question in the cell.
-    kg = load_kg(cfg.relation) if cfg.model.kg_mode == "input" else None
+    kg = (load_kg(cfg.relation, full=cfg.model.kg_mode == "full")
+          if cfg.model.kg_mode in ("input", "full") else None)
+    if kg is not None and cfg.model.kg_mode == "full":
+        kg = {**kg, "__full__": True}
     if kg:
         log.info("%s | knowledge store: %d entities", cfg.run_id, len(kg))
     ctx = Context(relation=cfg.relation, labels=labels, seed=cfg.seed,

@@ -8,7 +8,8 @@
 #   few-shot : few_shot, few_shot_cot, few_shot_tot, few_shot_got   (3 pinned demos
 #              from the trigger-disjoint train rows, so no demo shares a trigger word
 #              with the test row)
-#   OSM      : --kg-mode input = type, centre, bounding box and extent of each place
+#   facts    : --kg-mode full = OSM type, centre, bounding box, extent, OSM tags and
+#              Wikidata statements of each place (scripts/build_full_kg.py)
 #
 # Resumable: relaunch at any time, finished rows are never recomputed. Cheap cells
 # first so partial results arrive early. Override the order or subset with
@@ -19,6 +20,9 @@ FAM="${FAM:-topological}"
 SEEDS="${SEEDS:-1}"
 BACKEND="${BACKEND:-hf}"
 STRATEGIES="${STRATEGIES:-zero_shot few_shot cot few_shot_cot tot few_shot_tot got few_shot_got}"
+# none = sentence only; full = sentence + OSM geometry/tags + Wikidata facts;
+# input = sentence + OSM geometry summary only (the first run's OSM arm).
+KG_MODES="${KG_MODES:-none full}"
 export SPATIAL_EVAL_SET="${EVAL_SET:-trigger_disjoint}"
 # v2 = detailed prompt (label definitions), part_of removed from the allowed labels.
 # Each prompt version writes to its own results directory, so v1 results are kept.
@@ -34,7 +38,7 @@ mkdir -p logs
 LOG="logs/prompting-${SPATIAL_EVAL_SET}-${SPATIAL_PROMPT_VERSION}-$(date '+%Y%m%d-%H%M%S').log"
 exec >>"$LOG" 2>&1
 echo "log: $LOG" >&2
-echo "=== $(date -Is) prompting grid  set=$SPATIAL_EVAL_SET  prompt=$SPATIAL_PROMPT_VERSION  excluded=[$SPATIAL_LABELS_EXCLUDE]  out=$SPATIAL_RESULTS_DIR  strategies=[$STRATEGIES]  backend=$BACKEND"
+echo "=== $(date -Is) prompting grid  set=$SPATIAL_EVAL_SET  prompt=$SPATIAL_PROMPT_VERSION  kg=[$KG_MODES]  excluded=[$SPATIAL_LABELS_EXCLUDE]  out=$SPATIAL_RESULTS_DIR  strategies=[$STRATEGIES]  backend=$BACKEND"
 
 if pgrep -f "triplet_eval.cli (run|finetune)" >/dev/null; then
     echo "another run is active:"; pgrep -af "triplet_eval.cli"; exit 2
@@ -42,7 +46,7 @@ fi
 python3 -m triplet_eval.cli verify || { echo "data verification FAILED"; exit 3; }
 
 for s in $STRATEGIES; do
-    for kg in none input; do
+    for kg in $KG_MODES; do
         echo "--- $(date -Is) $s kg=$kg"
         python3 -m triplet_eval.cli run -r "$FAM" -s "$s" --seeds $SEEDS \
             --backend "$BACKEND" --kg-mode "$kg" --save-traces

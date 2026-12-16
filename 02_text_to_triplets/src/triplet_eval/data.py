@@ -218,7 +218,7 @@ def load_demos(relation: str,
     return demos, manifest["demo_map_sha256"]
 
 
-def load_kg(relation: str, split: str = "eval") -> dict[str, dict]:
+def load_kg(relation: str, split: str = "eval", full: bool = False) -> dict[str, dict]:
     """The stored facts for this relation's entities, on one split.
 
     The training store exists so an adapter can be fine-tuned on prompts that
@@ -232,7 +232,7 @@ def load_kg(relation: str, split: str = "eval") -> dict[str, dict]:
     """
     if split == "eval" and EVAL_SET != "eval":
         split = EVAL_SET                     # a probe set carries its own store
-    path = relation_dir(relation) / f"kg_{split}.json"
+    path = relation_dir(relation) / f"kg_{split}{'_full' if full else ''}.json"
     if not path.exists():
         raise FileNotFoundError(
             f"{path} does not exist; run data_generation/build_kg.py")

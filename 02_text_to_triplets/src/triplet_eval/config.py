@@ -108,7 +108,7 @@ class RunConfig:
         are the comparison, and resume would otherwise treat one as a partial
         copy of the other and skip the work.
         """
-        kg = "_kg" if self.model.kg_mode not in ("none", "", None) else ""
+        kg = {"none": "", "": "", None: "", "full": "_kgfull"}.get(self.model.kg_mode, "_kg")
         if not self.model.adapter:
             return kg
         # Which adapter answered has to be in the path, or a cross-family run

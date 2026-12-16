@@ -122,6 +122,8 @@ class Strategy(ABC):
         """
         if not ctx.kg:
             return ""
+        if ctx.kg.get("__full__"):
+            return Strategy.full_facts(ex, ctx)
         names = [n for n in (ex.observer, ex.subject, ex.target) if n]
         lines = []
         for name in dict.fromkeys(names):          # keep order, drop repeats
@@ -142,6 +144,48 @@ class Strategy(ABC):
         if not lines:
             return ""
         return "Known facts about these places:\n" + "\n".join(lines) + "\n\n"
+
+    @staticmethod
+    def full_facts(ex: Example, ctx: "Context") -> str:
+        """OSM geometry summary + OSM tags + Wikidata statements (kg_mode "full").
+
+        The store (kg_<set>_full.json) already leaves out every Wikidata
+        statement that can state a relation between two places: located in
+        (P131), part of (P361), shares border with (P47), next to water (P206),
+        description and aliases. On top of that, any fact that names the OTHER
+        place of this question is dropped here, so "country: Romania" is never
+        shown when the object is Romania.
+        """
+        names = [n for n in (ex.observer, ex.subject, ex.target) if n]
+        lines = []
+        for name in dict.fromkeys(names):
+            f = ctx.kg.get(name)
+            if not f:
+                continue
+            others = [o.lower() for o in names if o != name and len(o) > 2]
+            ok = lambda v: not any(o in str(v).lower() for o in others)
+            geo = [f.get("kind", "place")]
+            if f.get("lat") is not None:
+                geo.append(f"centre {f['lat']:.2f}, {f['lon']:.2f}")
+            if f.get("extent_km"):
+                geo.append(f"extent {f['extent_km'][0]}x{f['extent_km'][1]} km")
+            if f.get("bbox"):
+                b = f["bbox"]
+                geo.append(f"bounds S{b[0]:.2f} W{b[1]:.2f} N{b[2]:.2f} E{b[3]:.2f}")
+            if f.get("geometry_kind"):
+                geo.append(f"OSM shape {f['geometry_kind']}")
+            out = [f"- {name}: " + "; ".join(geo)]
+            tags = [f"{k}={v}" for k, v in (f.get("osm_tags") or {}).items() if ok(v)]
+            if tags:
+                out.append("  OpenStreetMap tags: " + ", ".join(tags))
+            wd = [f"{k}: {v}" for k, v in (f.get("wikidata") or {}).items() if ok(v)]
+            if wd:
+                out.append("  Wikidata: " + "; ".join(wd))
+            lines.append("\n".join(out))
+        if not lines:
+            return ""
+        return ("Known facts about these places (OpenStreetMap and Wikidata):\n"
+                + "\n".join(lines) + "\n\n")
 
     @staticmethod
     def question(ex: Example, ctx: "Context | None" = None) -> str:
