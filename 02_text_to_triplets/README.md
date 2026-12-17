@@ -87,6 +87,54 @@ Accuracy with 95 % Wilson interval, macro-F1, per-label precision / recall / F1,
 confusion matrix (`results/<family>/<strategy>/<arm>/metrics.json`), and paired McNemar
 tests with Holm correction between strategies (`results/<family>_comparison.*`).
 
+## Experiment tracking (MLflow)
+
+Every evaluation cell and every fine-tune is logged to MLflow
+(`src/triplet_eval/tracking.py`). Install it once on the server:
+`pip install --user "mlflow>=3.4,<4"`. Without it, or with `SPATIAL_MLFLOW=0`, runs go
+on exactly as before.
+
+| what | MLflow experiment | logged |
+|---|---|---|
+| `cli run` (one cell) | `step2/<family>/<eval set>` | params: strategy, seed, kg mode, adapter, prompt version, excluded labels, manifest hashes, generation settings; metrics: accuracy (+ 95 % CI), accuracy by fact, macro-F1, unparsed rate, per-level accuracy, per-label F1 / recall, running accuracy; artifacts: `run.json`, `predictions.jsonl` |
+| `cli finetune` | `step2/<family>/finetune` | params: the whole `FinetuneConfig`; metrics: `train_loss` per 10 steps, `epoch_loss`; every epoch snapshot registered as a new version of `triplet-<family>-lora` (`-lora-kg` for the facts arm), tagged with its epoch and loss |
+
+The store is `02_text_to_triplets/mlflow.db` + `mlruns/` (gitignored; the committed
+`experiments/ledger.jsonl` remains the record of last resort). Point
+`MLFLOW_TRACKING_URI` at a server to share it instead. Telemetry to MLflow's servers is
+switched off.
+
+The server is stopped about hourly, so runs resume: a cell keeps its MLflow run id in
+`results*/…/mlflow_run_id`, a fine-tune in `adapters/<name>/trainer_state.json`, and the
+next session reopens the same run. An evaluation with `--adapter` is tagged with the
+registered model version it used (read from `mlflow_model.json`, which fine-tuning
+writes into each adapter folder).
+
+```bash
+cd 02_text_to_triplets
+PYTHONPATH=src python3 scripts/mlflow_backfill.py        # load the cells already on disk, once
+PUBLIC_HOST=<hub host name> bash scripts/mlflow_ui.sh    # UI on port 5000
+```
+
+On JupyterHub (jupyter-server-proxy) the script prints the UI address,
+`<hub>/user/<name>/proxy/5000/`; `PUBLIC_HOST` lets MLflow accept the hub's host name.
+Without the proxy, copy `mlflow.db` and `mlruns/` to a laptop and run the script there.
+
+**Hub pyspark.** The hub image's pyspark crashes on import under Python 3.10, and
+`import mlflow` probes for it. The pipeline hides it (`tracking._hide_broken_pyspark`),
+and `mlflow_ui.sh` puts `shims/` (a pyspark that raises ImportError) first on
+PYTHONPATH. For any other MLflow command there:
+`PYTHONPATH=02_text_to_triplets/shims python3 -m mlflow …`.
+
+Pick the best epoch after evaluating, then mark it:
+
+```python
+import mlflow
+mlflow.set_tracking_uri("sqlite:///02_text_to_triplets/mlflow.db")
+mlflow.MlflowClient().set_registered_model_alias("triplet-topological-lora", "champion", 2)
+model = mlflow.pyfunc.load_model("models:/triplet-topological-lora@champion")  # base + adapter
+```
+
 ## Non-LLM controls (test split)
 
 `python3 02_text_to_triplets/scripts/baselines.py --family topological`
@@ -111,5 +159,6 @@ labels computed from OSM geometry (DE-9IM), or both.
 | `scripts/build_wikipedia_splits.py` | dataset, splits, manifests, attributes |
 | `scripts/run_grid.sh` | fine-tune the two adapters, then run the 20 cells, then report |
 | `scripts/baselines.py` | non-LLM controls |
+| `src/triplet_eval/tracking.py`, `scripts/mlflow_backfill.py` | MLflow tracking and model registry, loading past results |
 | `tests/test_step2.py` | offline tests (mock model) |
 | `run.py` | pipeline interface (step 1 output → triplets), to be wired to the chosen specialist |

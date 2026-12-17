@@ -25,6 +25,7 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from . import tracking
 from .config import REPO_ROOT, ModelConfig, env_guards
 from .data import Example, labels_for, load_kg, load_train
 from .strategies import Context, get_strategy
@@ -197,55 +198,85 @@ def train(cfg: FinetuneConfig) -> dict:
         st["base_model"] = cfg.base_model
         state_path.write_text(json.dumps(st, indent=2), encoding="utf-8")
 
-    model.train()
-    started = time.time()
-    resume_epoch, resume_at = state["epoch"], state["seen_in_epoch"]
-    for epoch in range(resume_epoch, cfg.epochs):
-        loader = epoch_loader(epoch)
-        running, n_batches = 0.0, 0
-        for i, batch in enumerate(loader):
-            # Batches already done in this epoch before an interruption.
-            # Compared against the values read at startup, not the running
-            # state, which this loop rewrites as each epoch completes.
-            if epoch == resume_epoch and i < resume_at:
-                continue
-            batch = {k: v.to(model.device) for k, v in batch.items()}
-            loss = model(**batch).loss / cfg.grad_accum
-            loss.backward()
-            running += loss.item() * cfg.grad_accum
-            n_batches += 1
-            if (i + 1) % cfg.grad_accum == 0 or i + 1 == len(loader):
-                torch.nn.utils.clip_grad_norm_(
-                    [p for p in model.parameters() if p.requires_grad], 1.0)
-                opt.step()
-                opt.zero_grad(set_to_none=True)
-                state["global_step"] += 1
-                if state["global_step"] % 10 == 0:
-                    log.info("%s | epoch %d  step %d/%d  loss %.4f",
-                             cfg.relation, epoch + 1, state["global_step"],
-                             steps_per_epoch * cfg.epochs, running / max(n_batches, 1))
-                if state["global_step"] % cfg.save_every == 0:
-                    state["seen_in_epoch"] = i + 1
-                    checkpoint(state)
-        state["losses"].append(running / max(n_batches, 1))
-        state["epoch"] = epoch + 1
-        state["seen_in_epoch"] = 0
+    # MLflow: one run per adapter, reopened after each hub cull through the id
+    # kept in trainer_state.json; every epoch snapshot becomes a registered
+    # model version (tracking.register_adapter).
+    reg_name = tracking.registered_name(cfg.relation, cfg.kg_mode)
+    with tracking.start(tracking.finetune_experiment(cfg.relation),
+                        cfg.out_dir.name, resume_id=state.get("mlflow_run_id"),
+                        tags={"step": "02_text_to_triplets", "kind": "finetune",
+                              "registered_model": reg_name}) as mlrun:
+        if mlrun:
+            state["mlflow_run_id"] = mlrun.id
+        mlrun.params({**asdict(cfg), "n_train_rows": len(examples),
+                      "steps_per_epoch": steps_per_epoch,
+                      "adapter_dir": str(cfg.out_dir)})
+        model.train()
+        started = time.time()
+        resume_epoch, resume_at = state["epoch"], state["seen_in_epoch"]
+        for epoch in range(resume_epoch, cfg.epochs):
+            loader = epoch_loader(epoch)
+            running, n_batches = 0.0, 0
+            for i, batch in enumerate(loader):
+                # Batches already done in this epoch before an interruption.
+                # Compared against the values read at startup, not the running
+                # state, which this loop rewrites as each epoch completes.
+                if epoch == resume_epoch and i < resume_at:
+                    continue
+                batch = {k: v.to(model.device) for k, v in batch.items()}
+                loss = model(**batch).loss / cfg.grad_accum
+                loss.backward()
+                running += loss.item() * cfg.grad_accum
+                n_batches += 1
+                if (i + 1) % cfg.grad_accum == 0 or i + 1 == len(loader):
+                    torch.nn.utils.clip_grad_norm_(
+                        [p for p in model.parameters() if p.requires_grad], 1.0)
+                    opt.step()
+                    opt.zero_grad(set_to_none=True)
+                    state["global_step"] += 1
+                    if state["global_step"] % 10 == 0:
+                        log.info("%s | epoch %d  step %d/%d  loss %.4f",
+                                 cfg.relation, epoch + 1, state["global_step"],
+                                 steps_per_epoch * cfg.epochs, running / max(n_batches, 1))
+                        mlrun.metric("train_loss", running / max(n_batches, 1),
+                                     step=state["global_step"])
+                    if state["global_step"] % cfg.save_every == 0:
+                        state["seen_in_epoch"] = i + 1
+                        checkpoint(state)
+            state["losses"].append(running / max(n_batches, 1))
+            state["epoch"] = epoch + 1
+            state["seen_in_epoch"] = 0
+            checkpoint(state)
+
+            # Keep each epoch's adapter, not only the last. The loss reaches
+            # roughly 0.02 by the second epoch and near zero by the third, which
+            # is memorisation rather than learning -- so the useful adapter may
+            # not be the final one. Without a snapshot, testing that costs a
+            # retrain: an hour and a quarter per family. It costs about sixteen
+            # megabytes instead.
+            snap = cfg.out_dir / f"epoch{epoch + 1}"
+            snap.mkdir(parents=True, exist_ok=True)
+            model.save_pretrained(snap)
+            log.info("%s | epoch %d done, mean loss %.4f (snapshot: %s)",
+                     cfg.relation, epoch + 1, state["losses"][-1], snap)
+            mlrun.metric("epoch_loss", state["losses"][-1], step=epoch + 1)
+            reg = tracking.register_adapter(
+                mlrun, snap, reg_name, cfg.base_model, epoch=epoch + 1,
+                extra_tags={"kg_mode": cfg.kg_mode, "lora_r": cfg.lora_r,
+                            "lr": cfg.lr, "epochs_planned": cfg.epochs,
+                            "mean_loss": round(state["losses"][-1], 5)})
+            if reg:
+                state.setdefault("registered_versions", []).append(reg)
+
+        state["elapsed_seconds"] = round(time.time() - started, 1)
+        state["finished"] = True
         checkpoint(state)
-
-        # Keep each epoch's adapter, not only the last. The loss reaches
-        # roughly 0.02 by the second epoch and near zero by the third, which
-        # is memorisation rather than learning -- so the useful adapter may
-        # not be the final one. Without a snapshot, testing that costs a
-        # retrain: an hour and a quarter per family. It costs about sixteen
-        # megabytes instead.
-        snap = cfg.out_dir / f"epoch{epoch + 1}"
-        snap.mkdir(parents=True, exist_ok=True)
-        model.save_pretrained(snap)
-        log.info("%s | epoch %d done, mean loss %.4f (snapshot: %s)",
-                 cfg.relation, epoch + 1, state["losses"][-1], snap)
-
-    state["elapsed_seconds"] = round(time.time() - started, 1)
-    state["finished"] = True
-    checkpoint(state)
-    log.info("%s | adapter written to %s", cfg.relation, cfg.out_dir)
+        mlrun.metric("elapsed_seconds", state["elapsed_seconds"])
+        # The final adapter is the last epoch's snapshot: point it at the same
+        # registered version rather than register an identical copy.
+        last = cfg.out_dir / f"epoch{cfg.epochs}" / "mlflow_model.json"
+        if last.exists():
+            (cfg.out_dir / "mlflow_model.json").write_text(
+                last.read_text(encoding="utf-8"), encoding="utf-8")
+        log.info("%s | adapter written to %s", cfg.relation, cfg.out_dir)
     return state

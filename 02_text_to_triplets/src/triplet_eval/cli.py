@@ -77,6 +77,8 @@ def cmd_finetune(args) -> int:
               f"{state['epoch']} epoch(s), "
               f"final loss {state['losses'][-1]:.4f}")
         print(f"  adapter: {cfg.out_dir}")
+        for reg in state.get("registered_versions", []):
+            print(f"  mlflow: epoch {reg['epoch']} -> {reg['model_uri']}")
     print("\n  Evaluate against the base model with:")
     for rel in relations:
         suffix = "_kg" if args.kg_mode == "input" else ""
