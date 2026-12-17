@@ -41,6 +41,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import sys
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
@@ -60,12 +61,39 @@ os.environ.setdefault("DO_NOT_TRACK", "true")
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 
+def _hide_broken_pyspark() -> None:
+    """Keep a pyspark that crashes on import from taking MLflow down with it.
+
+    MLflow probes for pyspark inside ``try/except ImportError``. The pyspark in
+    the JupyterHub image raises TypeError on Python 3.10 instead, which escapes
+    the probe and breaks ``import mlflow``. A ``None`` entry in sys.modules makes
+    any later ``import pyspark`` raise ImportError, which MLflow handles.
+    """
+    if "pyspark" in sys.modules and sys.modules["pyspark"] is not None:
+        return
+    try:
+        import pyspark  # noqa: F401
+    except ImportError:
+        pass
+    except Exception as exc:                              # noqa: BLE001
+        for name in [m for m in sys.modules if m == "pyspark" or m.startswith("pyspark.")]:
+            del sys.modules[name]
+        sys.modules["pyspark"] = None
+        log.debug("pyspark is broken (%s: %s); hidden from MLflow",
+                  type(exc).__name__, exc)
+
+
 def enabled() -> bool:
     if os.environ.get("SPATIAL_MLFLOW", "1").strip().lower() in ("0", "false", "no", "off"):
         return False
+    _hide_broken_pyspark()
     try:
         import mlflow  # noqa: F401
     except ImportError:
+        return False
+    except Exception as exc:                              # noqa: BLE001
+        log.warning("mlflow is installed but cannot be imported (%s: %s); "
+                    "running without tracking", type(exc).__name__, exc)
         return False
     return True
 
@@ -75,6 +103,7 @@ def tracking_uri() -> str:
 
 
 def _mlflow():
+    _hide_broken_pyspark()
     import mlflow
     mlflow.set_tracking_uri(tracking_uri())
     return mlflow

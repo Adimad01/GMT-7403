@@ -113,12 +113,18 @@ writes into each adapter folder).
 ```bash
 cd 02_text_to_triplets
 PYTHONPATH=src python3 scripts/mlflow_backfill.py        # load the cells already on disk, once
-mlflow ui --backend-store-uri sqlite:///$PWD/mlflow.db --port 5000
+PUBLIC_HOST=<hub host name> bash scripts/mlflow_ui.sh    # UI on port 5000
 ```
 
-On JupyterHub, with jupyter-server-proxy, the UI is at `<hub>/user/<name>/proxy/5000/`
-(if MLflow refuses the Host header, add `--allowed-hosts` with the hub's host name).
-Otherwise copy `mlflow.db` and `mlruns/` to a laptop and run the same `mlflow ui` there.
+On JupyterHub (jupyter-server-proxy) the script prints the UI address,
+`<hub>/user/<name>/proxy/5000/`; `PUBLIC_HOST` lets MLflow accept the hub's host name.
+Without the proxy, copy `mlflow.db` and `mlruns/` to a laptop and run the script there.
+
+**Hub pyspark.** The hub image's pyspark crashes on import under Python 3.10, and
+`import mlflow` probes for it. The pipeline hides it (`tracking._hide_broken_pyspark`),
+and `mlflow_ui.sh` puts `shims/` (a pyspark that raises ImportError) first on
+PYTHONPATH. For any other MLflow command there:
+`PYTHONPATH=02_text_to_triplets/shims python3 -m mlflow …`.
 
 Pick the best epoch after evaluating, then mark it:
 
