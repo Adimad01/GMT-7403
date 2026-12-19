@@ -12,7 +12,7 @@ What is logged
 * fine-tune (``cli finetune``): one MLflow run per adapter, in
   ``step2/<relation>/finetune``. Parameters are the FinetuneConfig, metrics the
   training loss curve. Every epoch snapshot is registered as a new version of
-  the model ``triplet-<relation>-lora`` (``-lora-kg`` for the facts arm), tagged
+  the model ``triplet-<adapter folder>-lora`` (e.g. triplet-topological-lora), tagged
   with its epoch, so the epoch that scores best can be promoted with an alias.
 
 Where it goes
@@ -338,8 +338,11 @@ def finetune_experiment(relation: str) -> str:
     return f"step2/{relation}/finetune"
 
 
-def registered_name(relation: str, kg_mode: str) -> str:
-    return f"triplet-{relation}-lora" + ("-kg" if kg_mode not in ("none", "", None) else "")
+def registered_name(adapter_dir_name: str) -> str:
+    """One registered model per adapter folder (finetune.adapter_name), e.g.
+    triplet-topological-lora, triplet-topological_kg-lora,
+    triplet-topological_trigger_disjoint_v2_kgfull-lora."""
+    return f"triplet-{adapter_dir_name}-lora"
 
 
 def register_adapter(run: Run, adapter_dir: Path, name: str, base_model: str,

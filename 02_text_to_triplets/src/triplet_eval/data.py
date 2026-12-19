@@ -255,7 +255,9 @@ def load_train(relation: str, exclude_levels: tuple[str, ...] = ()) -> list[Exam
     eval row_index of the same name -- they index different files.
     """
     cols = COLUMNS[relation]
-    src = relation_dir(relation) / "train.csv"
+    # Another evaluation set brings its own training rows (<set>_train.csv).
+    src = relation_dir(relation) / ("train.csv" if EVAL_SET == "eval"
+                                    else f"{EVAL_SET}_train.csv")
     if not src.exists():
         raise FileNotFoundError(f"{src} does not exist; run scripts/build_splits.py")
 
@@ -273,6 +275,12 @@ def load_train(relation: str, exclude_levels: tuple[str, ...] = ()) -> list[Exam
             ambiguity_level=level,
             text=row[cols["text"]].strip(),
         ))
+    # Rows whose label was taken out of the allowed set for this run
+    # (SPATIAL_LABELS_EXCLUDE) are set aside, not trained on: the model would
+    # otherwise learn to answer a label it is never allowed to give.
+    from .config import LABELS_EXCLUDE
+    if LABELS_EXCLUDE:
+        out = [e for e in out if e.label not in LABELS_EXCLUDE]
     unknown = {e.label for e in out} - set(LABELS[relation])
     if unknown:
         raise ManifestError(

@@ -26,13 +26,24 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from . import tracking
-from .config import REPO_ROOT, ModelConfig, env_guards
+from .config import EVAL_SET, PROMPT_VERSION, REPO_ROOT, ModelConfig, env_guards
 from .data import Example, labels_for, load_kg, load_train
 from .strategies import Context, get_strategy
 
 log = logging.getLogger(__name__)
 
 ADAPTERS = REPO_ROOT / "adapters"
+
+
+def adapter_name(relation: str, kg_mode: str = "none") -> str:
+    """adapters/<name>. The main set keeps its original names (topological,
+    topological_kg); another evaluation set trains on its own train rows, so
+    its adapters carry the set and the prompt version:
+    topological_trigger_disjoint_v2, topological_trigger_disjoint_v2_kgfull."""
+    kg = {"none": "", "": "", None: "", "full": "_kgfull"}.get(kg_mode, "_kg")
+    if EVAL_SET == "eval":
+        return relation + kg
+    return f"{relation}_{EVAL_SET}_{PROMPT_VERSION}{kg}"
 
 
 @dataclass
@@ -61,8 +72,7 @@ class FinetuneConfig:
 
     @property
     def out_dir(self) -> Path:
-        suffix = "_kg" if self.kg_mode not in ("none", "", None) else ""
-        return ADAPTERS / (self.relation + suffix)
+        return ADAPTERS / adapter_name(self.relation, self.kg_mode)
 
 
 def _render(ex: Example, relation: str, strategy_name: str,
@@ -74,7 +84,12 @@ def _render(ex: Example, relation: str, strategy_name: str,
     during training, which is the leak the whole split exists to prevent.
     """
     strategy = get_strategy(strategy_name)()
-    kg = load_kg(relation, "train") if kg_mode == "input" else None
+    train_split = "train" if EVAL_SET == "eval" else f"{EVAL_SET}_train"
+    kg = None
+    if kg_mode == "input":
+        kg = load_kg(relation, train_split)
+    elif kg_mode == "full":
+        kg = {**load_kg(relation, train_split, full=True), "__full__": True}
     ctx = Context(relation=relation, labels=labels_for(relation),
                   generate=lambda *a, **k: "", seed=0, demos=None, kg=kg)
     return strategy.build_prompt(ex, ctx), f"ANSWER: {ex.label}"
@@ -201,7 +216,7 @@ def train(cfg: FinetuneConfig) -> dict:
     # MLflow: one run per adapter, reopened after each hub cull through the id
     # kept in trainer_state.json; every epoch snapshot becomes a registered
     # model version (tracking.register_adapter).
-    reg_name = tracking.registered_name(cfg.relation, cfg.kg_mode)
+    reg_name = tracking.registered_name(cfg.out_dir.name)
     with tracking.start(tracking.finetune_experiment(cfg.relation),
                         cfg.out_dir.name, resume_id=state.get("mlflow_run_id"),
                         tags={"step": "02_text_to_triplets", "kind": "finetune",

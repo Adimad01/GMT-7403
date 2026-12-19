@@ -81,6 +81,13 @@ tags plus Wikidata (instance of, country, continent, area, length, elevation, ..
 part of, shares border with, next to water, descriptions and aliases are left out, and any
 fact naming the other place of the question is dropped at prompt time.
 
+Fine-tuned arm: `scripts/run_finetuned_grid.sh` trains two LoRA adapters on the
+trigger-disjoint train rows (1,676 after setting aside the 297 part_of rows), in the
+zero-shot v2 format, one on the sentence only and one with OSM + Wikidata facts
+(`kg_trigger_disjoint_train_full.json`), then runs the same 8 prompts with each.
+Few-shot demos come from the same train rows, so few-shot + LoRA shows the adapter
+text it was trained on.
+
 ## Metrics
 
 Accuracy with 95 % Wilson interval, macro-F1, per-label precision / recall / F1,
@@ -97,7 +104,7 @@ on exactly as before.
 | what | MLflow experiment | logged |
 |---|---|---|
 | `cli run` (one cell) | `step2/<family>/<eval set>` | params: strategy, seed, kg mode, adapter, prompt version, excluded labels, manifest hashes, generation settings; metrics: accuracy (+ 95 % CI), accuracy by fact, macro-F1, unparsed rate, per-level accuracy, per-label F1 / recall, running accuracy; artifacts: `run.json`, `predictions.jsonl` |
-| `cli finetune` | `step2/<family>/finetune` | params: the whole `FinetuneConfig`; metrics: `train_loss` per 10 steps, `epoch_loss`; every epoch snapshot registered as a new version of `triplet-<family>-lora` (`-lora-kg` for the facts arm), tagged with its epoch and loss |
+| `cli finetune` | `step2/<family>/finetune` | params: the whole `FinetuneConfig`; metrics: `train_loss` per 10 steps, `epoch_loss`; every epoch snapshot registered as a new version of `triplet-<adapter folder>-lora` (e.g. `triplet-topological_trigger_disjoint_v2-lora`), tagged with its epoch and loss |
 
 The store is `02_text_to_triplets/mlflow.db` + `mlruns/` (gitignored; the committed
 `experiments/ledger.jsonl` remains the record of last resort). Point
