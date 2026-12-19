@@ -7,9 +7,10 @@
 #    in the zero-shot v2 prompt format, LoRA r16, 3 epochs:
 #      adapters/topological_trigger_disjoint_v2          sentence only
 #      adapters/topological_trigger_disjoint_v2_kgfull   sentence + OSM + Wikidata facts
-# 2. 8 prompts x 2 arms on the 211 test rows:
-#      lora        (plain adapter, sentence only)          -> seed1_lora
-#      lora+facts  (facts adapter, sentence + facts)       -> seed1_lorakgfull_kgfull
+# 2. Each adapter x the full 16-cell grid (8 prompts x {sentence, sentence + facts}),
+#    32 cells on the 211 test rows. Result directories:
+#      plain adapter: seed1_lora (sentence), seed1_lora_kgfull (+ facts)
+#      facts adapter: seed1_lorakgfull (sentence), seed1_lorakgfull_kgfull (+ facts)
 # Results land beside the base-model cells in results_trigger_disjoint_v2/, and the
 # report compares all of them. Resumable at every step: relaunch after any interruption.
 set -u
@@ -43,11 +44,13 @@ echo "--- $(date -Is) fine-tune (sentence + OSM + Wikidata)"
 finished "${A}_kgfull" || python3 -m triplet_eval.cli finetune -r "$FAM" --kg-mode full -v || exit 4
 
 for s in $STRATEGIES; do
-    echo "--- $(date -Is) $s lora"
-    python3 -m triplet_eval.cli run -r "$FAM" -s "$s" --seeds $SEEDS --backend "${BACKEND:-hf}" --adapter "$A" --save-traces
-    echo "--- $(date -Is) $s lora+facts"
-    python3 -m triplet_eval.cli run -r "$FAM" -s "$s" --seeds $SEEDS --backend "${BACKEND:-hf}" --adapter "${A}_kgfull" \
-        --kg-mode full --save-traces
+    for ad in "$A" "${A}_kgfull"; do
+        for kg in none full; do
+            echo "--- $(date -Is) $s adapter=$(basename "$ad") kg=$kg"
+            python3 -m triplet_eval.cli run -r "$FAM" -s "$s" --seeds $SEEDS \
+                --backend "${BACKEND:-hf}" --adapter "$ad" --kg-mode "$kg" --save-traces
+        done
+    done
 done
 
 python3 -m triplet_eval.cli evaluate
