@@ -2,8 +2,9 @@
 
     python3 02_text_to_triplets/scripts/build_full_kg.py --set trigger_disjoint
 
-Reads data/<family>/kg_<set>.json (OSM geometry summary, from the main builder)
-and data/wikipedia/raw/entities.jsonl, writes data/<family>/kg_<set>_full.json.
+Reads the OSM geometry summaries (data/<family>/kg_*.json) and
+data/wikipedia/raw/entities.jsonl; writes data/<family>/kg_<set>_full.json (test)
+and kg_<set>_train_full.json (fine-tuning rows).
 
 Added per place:
   osm_tags   a few descriptive OSM tags (place, admin_level, boundary, natural,
@@ -70,14 +71,8 @@ def wikidata_facts(wd: dict, has_geom: bool) -> dict:
     return out
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--set", default="trigger_disjoint")
-    ap.add_argument("--family", default="topological")
-    a = ap.parse_args()
-    d = STEP / "data" / a.family
-    osm = json.loads((d / f"kg_{a.set}.json").read_text(encoding="utf-8"))["nodes"]
-    rows = list(csv.DictReader(open(d / f"{a.set}.csv", encoding="utf-8")))
+def build(d: Path, family: str, name: str, osm: dict) -> None:
+    rows = list(csv.DictReader(open(d / f"{name}.csv", encoding="utf-8")))
     names = {}
     for r in rows:
         names[r["source_entity"]] = r["subject_qid"] or None
@@ -90,12 +85,12 @@ def main() -> None:
             if e.get("qid") in wanted:
                 ents[e["qid"]] = e
     nodes, n_wd, n_tag = {}, 0, 0
-    for name, qid in sorted(names.items()):
+    for nm, qid in sorted(names.items()):
         e = ents.get(qid) if qid else None
-        node = dict(osm.get(name) or {})
+        node = dict(osm.get(nm) or {})
         if not node and not e:
             continue
-        node.setdefault("name", name)
+        node.setdefault("name", nm)
         node.setdefault("kind", (e or {}).get("coarse_type") or "place")
         o = (e or {}).get("osm") or {}
         if o.get("status") == "verified":
@@ -107,14 +102,31 @@ def main() -> None:
         if wd:
             node["wikidata"] = wd
             n_wd += 1
-        nodes[name] = node
-    (d / f"kg_{a.set}_full.json").write_text(json.dumps(
-        {"relation": a.family, "n_nodes": len(nodes),
+        nodes[nm] = node
+    (d / f"kg_{name}_full.json").write_text(json.dumps(
+        {"relation": family, "n_nodes": len(nodes),
          "note": "OSM geometry summary + OSM tags + Wikidata; no P131/P361/P47/P206, "
                  "no description, no aliases",
          "nodes": nodes}, indent=1, ensure_ascii=False), encoding="utf-8")
-    print(f"kg_{a.set}_full: {len(nodes)}/{len(names)} places, {n_wd} with Wikidata facts, "
+    print(f"kg_{name}_full: {len(nodes)}/{len(names)} places, {n_wd} with Wikidata facts, "
           f"{n_tag} with OSM tags")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--set", default="trigger_disjoint")
+    ap.add_argument("--family", default="topological")
+    a = ap.parse_args()
+    d = STEP / "data" / a.family
+    # OSM geometry summaries of every entity, from the main builder's stores
+    osm = {}
+    for s in ("train", "val", "eval", a.set):
+        f = d / f"kg_{s}.json"
+        if f.exists():
+            osm.update(json.loads(f.read_text(encoding="utf-8"))["nodes"])
+    for name in (a.set, f"{a.set}_train"):     # test store, and the fine-tuning store
+        if (d / f"{name}.csv").exists():
+            build(d, a.family, name, osm)
 
 
 if __name__ == "__main__":

@@ -117,6 +117,10 @@ class RunConfig:
         # already done. The plain "_lora" is kept when the adapter matches its
         # own family, so the paths already written stay where they are.
         name = Path(self.model.adapter).name
+        own = f"{self.relation}_{EVAL_SET}_{PROMPT_VERSION}"
+        if EVAL_SET != "eval" and name in (own, own + "_kgfull"):
+            # this set's own adapters: plain "_lora" / "_lorakgfull"
+            return ("_lora" if name == own else "_lorakgfull") + kg
         if name == self.relation:
             lora = "_lora"
         elif name == f"{self.relation}_kg":

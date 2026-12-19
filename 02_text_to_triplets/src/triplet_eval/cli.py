@@ -79,10 +79,10 @@ def cmd_finetune(args) -> int:
         print(f"  adapter: {cfg.out_dir}")
     print("\n  Evaluate against the base model with:")
     for rel in relations:
-        suffix = "_kg" if args.kg_mode == "input" else ""
-        extra = " --kg-mode input" if args.kg_mode == "input" else ""
+        from .finetune import adapter_name
+        extra = f" --kg-mode {args.kg_mode}" if args.kg_mode != "none" else ""
         print(f"    python3 -m triplet_eval.cli run -r {rel} -s zero_shot "
-              f"--adapter adapters/{rel}{suffix}{extra}")
+              f"--adapter adapters/{adapter_name(rel, args.kg_mode)}{extra}")
     return 0
 
 
@@ -394,7 +394,7 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("--include-level-6", action="store_true",
                    help="train on level 6 too (the analysis excludes it, so "
                         "the default does as well)")
-    f.add_argument("--kg-mode", choices=["none", "input"], default="none",
+    f.add_argument("--kg-mode", choices=["none", "input", "full"], default="none",
                    help="'input' trains on prompts that already carry the "
                         "stored facts; the adapter lands in adapters/<rel>_kg")
     f.add_argument("--model-id", default=ModelConfig.model_id)

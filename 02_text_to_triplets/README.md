@@ -81,6 +81,13 @@ tags plus Wikidata (instance of, country, continent, area, length, elevation, ..
 part of, shares border with, next to water, descriptions and aliases are left out, and any
 fact naming the other place of the question is dropped at prompt time.
 
+Fine-tuned arm: `scripts/run_finetuned_grid.sh` trains two LoRA adapters on the
+trigger-disjoint train rows (1,676 after setting aside the 297 part_of rows), in the
+zero-shot v2 format, one on the sentence only and one with OSM + Wikidata facts
+(`kg_trigger_disjoint_train_full.json`), then runs the same 8 prompts with each.
+Few-shot demos come from the same train rows, so few-shot + LoRA shows the adapter
+text it was trained on.
+
 ## Metrics
 
 Accuracy with 95 % Wilson interval, macro-F1, per-label precision / recall / F1,
