@@ -88,11 +88,105 @@ zero-shot v2 format, one on the sentence only and one with OSM + Wikidata facts
 Few-shot demos come from the same train rows, so few-shot + LoRA shows the adapter
 text it was trained on.
 
+## Cardinal family (same recipe, 2026-12-20)
+
+8 labels: north_of, south_of, east_of, west_of, northeast_of, northwest_of, southeast_of,
+southwest_of. `python3 scripts/build_wikipedia_splits.py --family cardinal` gives 2,007 rows
+(train 1,398 / val 304 / eval 305) and the OSM stores.
+
+**Trigger-disjoint split.** In a cardinal trigger the compass word is the label, so it
+cannot be held out. The held-out words are the *frame* around it
+(`scripts/trigger_disjoint/stems.py: cardinal_indicators`): test = the "in ..." frames
+(in the north, in northern X, in the north of X) and "at the X of"; train = bare "X of",
+"to the X (of)", "on the X (side of)", "X part/end/coast/... of", "bordered/bounded to the
+X by". Train 1,542 / test 318 / held out 147 (same article as a test row); all 8 labels on
+both sides.
+
+```bash
+python3 scripts/trigger_disjoint/load_v2.py ../data/wikipedia/raw /tmp/card cardinal
+python3 scripts/trigger_disjoint/build_disjoint.py /tmp/card/corpus.csv /tmp/card cardinal
+python3 scripts/build_trigger_disjoint_eval.py --src /tmp/card --family cardinal --exclude-labels
+python3 scripts/build_full_kg.py --family cardinal --set trigger_disjoint
+python3 scripts/build_swapped_probe.py --family cardinal       # files committed
+```
+
+**Prompt v2.** `cardinal_header` in `strategies/base.py`: direction read from subject to
+object with the reverse pairs, object-first sentences ("B is bordered to the north by A"),
+interior positions ("the northern part of B" = north_of), diagonals; no held-out frame
+wording. All 8 labels allowed (`LABELS_EXCLUDE` defaults to empty for cardinal).
+
+**Controls** (`scripts/baselines.py --family cardinal --split trigger_disjoint`): majority
+23.9 %, bag of words 30.8 %, trigger lookup 23.9 %, compass word of the trigger **100 %**.
+The silver label is the compass word, so an LLM error here is an argument-order error.
+The **swapped probe** (`EVAL_SET=trigger_disjoint_swapped`) asks the same 318 questions with
+subject and object swapped and the opposite label; copying the compass word scores 0 %.
+
+```bash
+FAM=cardinal setsid nohup bash 02_text_to_triplets/scripts/run_prompting_grid.sh < /dev/null &   # 16 cells, base model
+FAM=cardinal setsid nohup bash 02_text_to_triplets/scripts/run_finetuned_grid.sh < /dev/null &   # LoRA + 8 cells
+# optional probe, base and LoRA:
+FAM=cardinal EVAL_SET=trigger_disjoint_swapped setsid nohup bash 02_text_to_triplets/scripts/run_prompting_grid.sh < /dev/null &
+FAM=cardinal EVAL_SET=trigger_disjoint_swapped ADAPTER=adapters/cardinal_trigger_disjoint_v2 \
+    setsid nohup bash 02_text_to_triplets/scripts/run_finetuned_grid.sh < /dev/null &
+```
+
+Results: `results_trigger_disjoint_v2/cardinal/` (and `results_trigger_disjoint_swapped_v2/`).
+The LoRA grid trains only the sentence adapter by default now; `FACTS_ADAPTER=1` adds the
+OSM + Wikidata adapter back.
+
 ## Metrics
 
 Accuracy with 95 % Wilson interval, macro-F1, per-label precision / recall / F1,
 confusion matrix (`results/<family>/<strategy>/<arm>/metrics.json`), and paired McNemar
 tests with Holm correction between strategies (`results/<family>_comparison.*`).
+
+## Experiment tracking (MLflow)
+
+Every evaluation cell and every fine-tune is logged to MLflow
+(`src/triplet_eval/tracking.py`). Install it once on the server:
+`pip install --user "mlflow>=3.4,<4"`. Without it, or with `SPATIAL_MLFLOW=0`, runs go
+on exactly as before.
+
+| what | MLflow experiment | logged |
+|---|---|---|
+| `cli run` (one cell) | `step2/<family>/<eval set>` | params: strategy, seed, kg mode, adapter, prompt version, excluded labels, manifest hashes, generation settings; metrics: accuracy (+ 95 % CI), accuracy by fact, macro-F1, unparsed rate, per-level accuracy, per-label F1 / recall, running accuracy; artifacts: `run.json`, `predictions.jsonl` |
+| `cli finetune` | `step2/<family>/finetune` | params: the whole `FinetuneConfig`; metrics: `train_loss` per 10 steps, `epoch_loss`; every epoch snapshot registered as a new version of `triplet-<adapter folder>-lora` (e.g. `triplet-topological_trigger_disjoint_v2-lora`), tagged with its epoch and loss |
+
+The store is `02_text_to_triplets/mlflow.db` + `mlruns/` (gitignored; the committed
+`experiments/ledger.jsonl` remains the record of last resort). Point
+`MLFLOW_TRACKING_URI` at a server to share it instead. Telemetry to MLflow's servers is
+switched off.
+
+The server is stopped about hourly, so runs resume: a cell keeps its MLflow run id in
+`results*/…/mlflow_run_id`, a fine-tune in `adapters/<name>/trainer_state.json`, and the
+next session reopens the same run. An evaluation with `--adapter` is tagged with the
+registered model version it used (read from `mlflow_model.json`, which fine-tuning
+writes into each adapter folder).
+
+```bash
+cd 02_text_to_triplets
+PYTHONPATH=src python3 scripts/mlflow_backfill.py        # load the cells already on disk, once
+PUBLIC_HOST=<hub host name> bash scripts/mlflow_ui.sh    # UI on port 5000
+```
+
+On JupyterHub (jupyter-server-proxy) the script prints the UI address,
+`<hub>/user/<name>/proxy/5000/`; `PUBLIC_HOST` lets MLflow accept the hub's host name.
+Without the proxy, copy `mlflow.db` and `mlruns/` to a laptop and run the script there.
+
+**Hub pyspark.** The hub image's pyspark crashes on import under Python 3.10, and
+`import mlflow` probes for it. The pipeline hides it (`tracking._hide_broken_pyspark`),
+and `mlflow_ui.sh` puts `shims/` (a pyspark that raises ImportError) first on
+PYTHONPATH. For any other MLflow command there:
+`PYTHONPATH=02_text_to_triplets/shims python3 -m mlflow …`.
+
+Pick the best epoch after evaluating, then mark it:
+
+```python
+import mlflow
+mlflow.set_tracking_uri("sqlite:///02_text_to_triplets/mlflow.db")
+mlflow.MlflowClient().set_registered_model_alias("triplet-topological-lora", "champion", 2)
+model = mlflow.pyfunc.load_model("models:/triplet-topological-lora@champion")  # base + adapter
+```
 
 ## Non-LLM controls (test split)
 
@@ -118,5 +212,6 @@ labels computed from OSM geometry (DE-9IM), or both.
 | `scripts/build_wikipedia_splits.py` | dataset, splits, manifests, attributes |
 | `scripts/run_grid.sh` | fine-tune the two adapters, then run the 20 cells, then report |
 | `scripts/baselines.py` | non-LLM controls |
+| `src/triplet_eval/tracking.py`, `scripts/mlflow_backfill.py` | MLflow tracking and model registry, loading past results |
 | `tests/test_step2.py` | offline tests (mock model) |
 | `run.py` | pipeline interface (step 1 output → triplets), to be wired to the chosen specialist |

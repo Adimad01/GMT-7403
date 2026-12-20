@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
-# Same 16-cell grid as run_prompting_grid.sh, answered by LoRA-fine-tuned gpt-oss-20b.
+# Same 8 prompts as run_prompting_grid.sh, answered by LoRA-fine-tuned gpt-oss-20b.
 #
 #   setsid nohup bash 02_text_to_triplets/scripts/run_finetuned_grid.sh < /dev/null &
+#   FAM=cardinal setsid nohup bash 02_text_to_triplets/scripts/run_finetuned_grid.sh < /dev/null &
+#
+# By default only the sentence-only adapter is trained and run (the facts-trained adapter
+# was dropped for topological on 2026-12-20). FACTS_ADAPTER=1 adds it back.
 #
 # 1. Two adapters, trained on the trigger-disjoint TRAIN rows (part_of rows set aside),
 #    in the zero-shot v2 prompt format, LoRA r16, 3 epochs:
 #      adapters/topological_trigger_disjoint_v2          sentence only
 #      adapters/topological_trigger_disjoint_v2_kgfull   sentence + OSM + Wikidata facts
 # 2. Each adapter x the full 16-cell grid (8 prompts x {sentence, sentence + facts}),
-#    32 cells on the 211 test rows. Result directories:
+#    16 cells per adapter (32 with FACTS_ADAPTER=1). Result directories:
 #      plain adapter: seed1_lora (sentence), seed1_lora_kgfull (+ facts)
 #      facts adapter: seed1_lorakgfull (sentence), seed1_lorakgfull_kgfull (+ facts)
 # Results land beside the base-model cells in results_trigger_disjoint_v2/, and the
@@ -19,9 +23,13 @@ SEEDS="${SEEDS:-1}"
 STRATEGIES="${STRATEGIES:-zero_shot few_shot cot few_shot_cot tot few_shot_tot got few_shot_got}"
 export SPATIAL_EVAL_SET="${EVAL_SET:-trigger_disjoint}"
 export SPATIAL_PROMPT_VERSION="${PROMPT_VERSION:-v2}"
-export SPATIAL_LABELS_EXCLUDE="${LABELS_EXCLUDE-part_of}"
+# part_of has no test row in the topological set; cardinal keeps all 8 labels.
+DEFAULT_EXCLUDE=""; [ "$FAM" = topological ] && DEFAULT_EXCLUDE="part_of"
+export SPATIAL_LABELS_EXCLUDE="${LABELS_EXCLUDE-$DEFAULT_EXCLUDE}"
 export SPATIAL_RESULTS_DIR="${SPATIAL_RESULTS_DIR:-results_${SPATIAL_EVAL_SET}_${SPATIAL_PROMPT_VERSION}}"
-A="adapters/${FAM}_${SPATIAL_EVAL_SET}_${SPATIAL_PROMPT_VERSION}"
+# ADAPTER reuses an adapter trained for another set, e.g. the cardinal swapped probe:
+#   FAM=cardinal EVAL_SET=trigger_disjoint_swapped ADAPTER=adapters/cardinal_trigger_disjoint_v2 bash ...
+A="${ADAPTER:-adapters/${FAM}_${SPATIAL_EVAL_SET}_${SPATIAL_PROMPT_VERSION}}"
 
 cd "$(dirname "$0")/.." || exit 1
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
@@ -40,11 +48,14 @@ python3 -m triplet_eval.cli verify || { echo "data verification FAILED"; exit 3;
 finished() { python3 -c "import json,sys; sys.exit(0 if json.load(open('$1/trainer_state.json')).get('finished') else 1)" 2>/dev/null; }
 echo "--- $(date -Is) fine-tune (sentence only)"
 finished "$A" || python3 -m triplet_eval.cli finetune -r "$FAM" -v || exit 4
-echo "--- $(date -Is) fine-tune (sentence + OSM + Wikidata)"
-finished "${A}_kgfull" || python3 -m triplet_eval.cli finetune -r "$FAM" --kg-mode full -v || exit 4
+if [ "${FACTS_ADAPTER:-0}" = 1 ]; then
+    echo "--- $(date -Is) fine-tune (sentence + OSM + Wikidata)"
+    finished "${A}_kgfull" || python3 -m triplet_eval.cli finetune -r "$FAM" --kg-mode full -v || exit 4
+fi
 
 for s in $STRATEGIES; do
-    for ad in "$A" "${A}_kgfull"; do
+    ADS="$A"; [ "${FACTS_ADAPTER:-0}" = 1 ] && ADS="$A ${A}_kgfull"
+    for ad in $ADS; do
         for kg in none full; do
             echo "--- $(date -Is) $s adapter=$(basename "$ad") kg=$kg"
             python3 -m triplet_eval.cli run -r "$FAM" -s "$s" --seeds $SEEDS \

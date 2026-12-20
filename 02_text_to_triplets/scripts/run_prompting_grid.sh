@@ -27,7 +27,9 @@ export SPATIAL_EVAL_SET="${EVAL_SET:-trigger_disjoint}"
 # v2 = detailed prompt (label definitions), part_of removed from the allowed labels.
 # Each prompt version writes to its own results directory, so v1 results are kept.
 export SPATIAL_PROMPT_VERSION="${PROMPT_VERSION:-v2}"
-export SPATIAL_LABELS_EXCLUDE="${LABELS_EXCLUDE-part_of}"
+# part_of has no test row in the topological set; cardinal keeps all 8 labels.
+DEFAULT_EXCLUDE=""; [ "$FAM" = topological ] && DEFAULT_EXCLUDE="part_of"
+export SPATIAL_LABELS_EXCLUDE="${LABELS_EXCLUDE-$DEFAULT_EXCLUDE}"
 OUT="results_${SPATIAL_EVAL_SET}"; [ "$SPATIAL_PROMPT_VERSION" = v1 ] || OUT="${OUT}_${SPATIAL_PROMPT_VERSION}"
 export SPATIAL_RESULTS_DIR="${SPATIAL_RESULTS_DIR:-$OUT}"
 

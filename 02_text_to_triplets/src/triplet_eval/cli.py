@@ -17,9 +17,9 @@ import sys
 import time
 from pathlib import Path
 
-from .config import (LABELS, LOGS_DIR, RELATIONS, RESULTS_DIR, ModelConfig,
+from .config import (EVAL_SET, LABELS, LOGS_DIR, RELATIONS, RESULTS_DIR, ModelConfig,
                      RunConfig, env_guards)
-from .data import ManifestError, load_demos, load_examples
+from .data import ManifestError, load_demos, load_examples, relation_dir
 from .metrics import compute, load_predictions
 from .model import build_backend
 from .report import (collect, render, render_pairwise, render_parse_health,
@@ -77,6 +77,8 @@ def cmd_finetune(args) -> int:
               f"{state['epoch']} epoch(s), "
               f"final loss {state['losses'][-1]:.4f}")
         print(f"  adapter: {cfg.out_dir}")
+        for reg in state.get("registered_versions", []):
+            print(f"  mlflow: epoch {reg['epoch']} -> {reg['model_uri']}")
     print("\n  Evaluate against the base model with:")
     for rel in relations:
         from .finetune import adapter_name
@@ -92,6 +94,10 @@ def cmd_verify(args) -> int:
     print("  DATA INTEGRITY")
     print("=" * 78)
     for rel in RELATIONS:
+        if EVAL_SET != "eval" and not (relation_dir(rel) / f"{EVAL_SET}_manifest.json").exists():
+            # a probe set built for one family only (e.g. cardinal's swapped probe)
+            print(f"  {rel:<13} no '{EVAL_SET}' set, skipped")
+            continue
         try:
             examples, ev_hash = load_examples(rel)
             line = (f"  {rel:<13} eval rows={len(examples):>4}  "
