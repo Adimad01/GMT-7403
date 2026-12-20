@@ -168,6 +168,8 @@ class Run:
             return None
 
     def params(self, params: dict) -> None:
+        if not self._run:                 # tracking off or mlflow absent
+            return
         mlflow = _mlflow()
         flat = {_safe_key(k): ("" if v is None else str(v)[:6000])
                 for k, v in _flat(params).items()}
@@ -184,12 +186,14 @@ class Run:
             self._call("log params", mlflow.log_params, new)
 
     def metric(self, key: str, value, step: int | None = None) -> None:
-        if value is None:
+        if value is None or not self._run:
             return
         mlflow = _mlflow()
         self._call("log metric", mlflow.log_metric, _safe_key(key), float(value), step=step)
 
     def metrics(self, values: dict, step: int | None = None) -> None:
+        if not self._run:                 # tracking off or mlflow absent
+            return
         mlflow = _mlflow()
         clean = {_safe_key(k): float(v) for k, v in values.items()
                  if isinstance(v, (int, float)) and not isinstance(v, bool)}
@@ -197,12 +201,14 @@ class Run:
             self._call("log metrics", mlflow.log_metrics, clean, step=step)
 
     def tags(self, tags: dict) -> None:
+        if not self._run:
+            return
         mlflow = _mlflow()
         self._call("set tags", mlflow.set_tags,
                    {k: "" if v is None else str(v) for k, v in tags.items()})
 
     def artifact(self, path: Path, subdir: str | None = None) -> None:
-        if not Path(path).exists():
+        if not self._run or not Path(path).exists():
             return
         mlflow = _mlflow()
         fn = mlflow.log_artifacts if Path(path).is_dir() else mlflow.log_artifact
