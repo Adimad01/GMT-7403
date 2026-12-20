@@ -65,6 +65,8 @@ class Strategy(ABC):
                 "relative": "relative direction"}[relation]
         if PROMPT_VERSION == "v2" and relation == "topological":
             return Strategy.detailed_header(labels)
+        if PROMPT_VERSION == "v2" and relation == "cardinal":
+            return Strategy.cardinal_header(labels)
         return (f"You are given a description of the spatial arrangement of two "
                 f"places. Identify the {noun} that holds between them.\n\n"
                 f"Allowed answers: {', '.join(labels)}\n")
@@ -106,6 +108,51 @@ class Strategy(ABC):
                 "know about the kind of place each one is (city, region, river, road, ...) "
                 "to settle doubts. When several labels seem possible, choose the most "
                 "specific one the sentence supports.\n\n"
+                f"Allowed answers, with their meaning:\n{defs}\n\n"
+                f"Allowed answers: {', '.join(labels)}\n")
+
+    # Cardinal definitions. On the cardinal trigger-disjoint split the held-out frames
+    # are the "in ..." constructions (in the north, in northern X, in the north of X)
+    # and "at the X of"; the definitions and the header avoid those phrasings, so they
+    # cannot hand the model the test wording. The direction words themselves cannot be
+    # avoided: they are the labels.
+    _CARD_DEF = ("the subject lies toward the {d} of the object: either outside it, beyond "
+                 "its {adj} side, or inside it, occupying its {adj} portion.{extra}")
+    CARDINAL_DEFINITIONS = {
+        "north_of": _CARD_DEF.format(d="north", adj="northern", extra=" The reverse of south_of."),
+        "south_of": _CARD_DEF.format(d="south", adj="southern", extra=" The reverse of north_of."),
+        "east_of": _CARD_DEF.format(d="east", adj="eastern", extra=" The reverse of west_of."),
+        "west_of": _CARD_DEF.format(d="west", adj="western", extra=" The reverse of east_of."),
+        "northeast_of": _CARD_DEF.format(d="north-east", adj="north-eastern",
+                                         extra=" A diagonal between north and east; the reverse of southwest_of."),
+        "northwest_of": _CARD_DEF.format(d="north-west", adj="north-western",
+                                         extra=" A diagonal between north and west; the reverse of southeast_of."),
+        "southeast_of": _CARD_DEF.format(d="south-east", adj="south-eastern",
+                                         extra=" A diagonal between south and east; the reverse of northwest_of."),
+        "southwest_of": _CARD_DEF.format(d="south-west", adj="south-western",
+                                         extra=" A diagonal between south and west; the reverse of northeast_of."),
+    }
+
+    @staticmethod
+    def cardinal_header(labels: list[str]) -> str:
+        defs = "\n".join(f"- {l}: {Strategy.CARDINAL_DEFINITIONS[l]}" for l in labels)
+        return ("You are an expert in geographic information science. You are given a "
+                "sentence from Wikipedia that describes how two places are arranged in "
+                "space, and you must identify the cardinal direction of one place with "
+                "respect to the other.\n\n"
+                "The direction is read from the SUBJECT to the OBJECT: 'A north_of B' means "
+                "A is the northern one and B is the reference, which is the same as 'B "
+                "south_of A' and the opposite of 'A south_of B'. The sentence does not always "
+                "name the subject first. It may describe the object and then say which place "
+                "lies on one of its sides: 'B is bordered to the north by A', 'B has A to its "
+                "north' and a list of neighbours such as 'B borders C to the west and A to the "
+                "north' all mean A north_of B. The subject may also lie inside the object, in "
+                "one part of it: 'A occupies the northern part of B' means A north_of B.\n\n"
+                "Base your answer on what the sentence says about these two places, using "
+                "what you know about where they are to settle doubts. Choose a diagonal label "
+                "(northeast_of, northwest_of, southeast_of, southwest_of) only when the "
+                "direction between the two places is diagonal; when the sentence gives a finer "
+                "bearing (north-northeast), choose the nearest of the eight directions.\n\n"
                 f"Allowed answers, with their meaning:\n{defs}\n\n"
                 f"Allowed answers: {', '.join(labels)}\n")
 

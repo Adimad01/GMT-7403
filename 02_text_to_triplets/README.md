@@ -88,6 +88,52 @@ zero-shot v2 format, one on the sentence only and one with OSM + Wikidata facts
 Few-shot demos come from the same train rows, so few-shot + LoRA shows the adapter
 text it was trained on.
 
+## Cardinal family (same recipe, 2026-12-20)
+
+8 labels: north_of, south_of, east_of, west_of, northeast_of, northwest_of, southeast_of,
+southwest_of. `python3 scripts/build_wikipedia_splits.py --family cardinal` gives 2,007 rows
+(train 1,398 / val 304 / eval 305) and the OSM stores.
+
+**Trigger-disjoint split.** In a cardinal trigger the compass word is the label, so it
+cannot be held out. The held-out words are the *frame* around it
+(`scripts/trigger_disjoint/stems.py: cardinal_indicators`): test = the "in ..." frames
+(in the north, in northern X, in the north of X) and "at the X of"; train = bare "X of",
+"to the X (of)", "on the X (side of)", "X part/end/coast/... of", "bordered/bounded to the
+X by". Train 1,542 / test 318 / held out 147 (same article as a test row); all 8 labels on
+both sides.
+
+```bash
+python3 scripts/trigger_disjoint/load_v2.py ../data/wikipedia/raw /tmp/card cardinal
+python3 scripts/trigger_disjoint/build_disjoint.py /tmp/card/corpus.csv /tmp/card cardinal
+python3 scripts/build_trigger_disjoint_eval.py --src /tmp/card --family cardinal --exclude-labels
+python3 scripts/build_full_kg.py --family cardinal --set trigger_disjoint
+python3 scripts/build_swapped_probe.py --family cardinal       # files committed
+```
+
+**Prompt v2.** `cardinal_header` in `strategies/base.py`: direction read from subject to
+object with the reverse pairs, object-first sentences ("B is bordered to the north by A"),
+interior positions ("the northern part of B" = north_of), diagonals; no held-out frame
+wording. All 8 labels allowed (`LABELS_EXCLUDE` defaults to empty for cardinal).
+
+**Controls** (`scripts/baselines.py --family cardinal --split trigger_disjoint`): majority
+23.9 %, bag of words 30.8 %, trigger lookup 23.9 %, compass word of the trigger **100 %**.
+The silver label is the compass word, so an LLM error here is an argument-order error.
+The **swapped probe** (`EVAL_SET=trigger_disjoint_swapped`) asks the same 318 questions with
+subject and object swapped and the opposite label; copying the compass word scores 0 %.
+
+```bash
+FAM=cardinal setsid nohup bash 02_text_to_triplets/scripts/run_prompting_grid.sh < /dev/null &   # 16 cells, base model
+FAM=cardinal setsid nohup bash 02_text_to_triplets/scripts/run_finetuned_grid.sh < /dev/null &   # LoRA + 8 cells
+# optional probe, base and LoRA:
+FAM=cardinal EVAL_SET=trigger_disjoint_swapped setsid nohup bash 02_text_to_triplets/scripts/run_prompting_grid.sh < /dev/null &
+FAM=cardinal EVAL_SET=trigger_disjoint_swapped ADAPTER=adapters/cardinal_trigger_disjoint_v2 \
+    setsid nohup bash 02_text_to_triplets/scripts/run_finetuned_grid.sh < /dev/null &
+```
+
+Results: `results_trigger_disjoint_v2/cardinal/` (and `results_trigger_disjoint_swapped_v2/`).
+The LoRA grid trains only the sentence adapter by default now; `FACTS_ADAPTER=1` adds the
+OSM + Wikidata adapter back.
+
 ## Metrics
 
 Accuracy with 95 % Wilson interval, macro-F1, per-label precision / recall / F1,
