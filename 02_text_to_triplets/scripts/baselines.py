@@ -1,6 +1,7 @@
 """Non-LLM controls for step 2: the floor an LLM result has to clear.
 
     python3 02_text_to_triplets/scripts/baselines.py --family topological [--split eval]
+    python3 02_text_to_triplets/scripts/baselines.py --family cardinal --split trigger_disjoint
 
 1. majority     always the most frequent training label
 2. bag_of_words multinomial naive Bayes on the sentence, place names masked
@@ -9,6 +10,14 @@
                 an UPPER bound on lexical matching, because the corpus labels were
                 themselves assigned from the trigger by a regex lexicon. An LLM
                 near this number is mostly reproducing the lexicon.
+4. direction    cardinal only: the compass word of the trigger read as the label
+                ("just south-east of" -> southeast_of), no training at all. On a
+                trigger-disjoint split, where (3) falls back to the prior, this is
+                the lexical ceiling that still applies, because the direction word
+                cannot be held out (it IS the label).
+
+--split trigger_disjoint scores data/<family>/trigger_disjoint.csv and learns from
+trigger_disjoint_train.csv instead of train.csv.
 
 Prints accuracy and macro-F1, and writes results/<family>/baselines_<split>.json.
 """
@@ -39,6 +48,15 @@ def tokens(row: dict) -> list[str]:
     return re.findall(r"[a-z]+", t)
 
 
+def direction_label(trigger: str) -> str | None:
+    """The compass direction a cardinal trigger names, as a label, or None."""
+    t = re.sub(r"[\s-]+", "", trigger.lower())
+    for d in ("northeast", "northwest", "southeast", "southwest", "north", "south", "east", "west"):
+        if d in t:
+            return f"{d}_of"
+    return None
+
+
 def macro_f1(gold: list[str], pred: list[str]) -> float:
     labels = sorted(set(gold))
     f1s = []
@@ -55,10 +73,11 @@ def macro_f1(gold: list[str], pred: list[str]) -> float:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--family", default="topological")
-    ap.add_argument("--split", default="eval", choices=["val", "eval"])
+    ap.add_argument("--split", default="eval", choices=["val", "eval", "trigger_disjoint"])
     args = ap.parse_args()
     data = STEP / "data" / args.family
-    tr, ev = read(data / "train.csv"), read(data / f"{args.split}.csv")
+    train_csv = "train.csv" if args.split in ("val", "eval") else f"{args.split}_train.csv"
+    tr, ev = read(data / train_csv), read(data / f"{args.split}.csv")
     gold = [r["relation_label"] for r in ev]
     prior = collections.Counter(r["relation_label"] for r in tr)
 
@@ -82,6 +101,9 @@ def main() -> None:
         by_trigger[r["trigger"].lower()][r["relation_label"]] += 1
     preds["trigger"] = [(by_trigger.get(r["trigger"].lower()) or prior).most_common(1)[0][0]
                         for r in ev]
+
+    if args.family == "cardinal":
+        preds["direction"] = [direction_label(r["trigger"]) or prior.most_common(1)[0][0] for r in ev]
 
     out = {}
     print(f"{args.family} / {args.split}  n={len(ev)}")

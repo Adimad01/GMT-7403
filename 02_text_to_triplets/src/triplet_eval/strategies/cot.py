@@ -11,7 +11,7 @@ class ChainOfThought(Strategy):
     description = "Single linear reasoning chain, then the answer."
 
     def build_prompt(self, ex: Example, ctx: Context) -> str:
-        return (self.task_header(ctx.relation, ctx.labels)
+        return (self.head(ex, ctx)
                 + "\n" + self.question(ex, ctx)
                 + "\nThink step by step. State what the description says about "
                   "the arrangement, rule out the labels that cannot apply, then "

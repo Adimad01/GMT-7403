@@ -208,10 +208,11 @@ def manifest(family: str, split: str, rows: list[dict]) -> dict:
             "rows": entries}
 
 
-def fewshot(family: str, eval_rows, val_rows, man_sha: str) -> dict:
+def fewshot(family: str, eval_rows, val_rows, man_sha: str, exclude=()) -> dict:
     by_label = collections.defaultdict(list)
     for i, r in enumerate(val_rows):
-        by_label[r["relation_label"]].append(i)
+        if r["relation_label"] not in exclude:
+            by_label[r["relation_label"]].append(i)
     labels = sorted(by_label)
     demos = {}
     for i, r in enumerate(eval_rows):

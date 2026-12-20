@@ -17,9 +17,9 @@ import sys
 import time
 from pathlib import Path
 
-from .config import (LABELS, LOGS_DIR, RELATIONS, RESULTS_DIR, ModelConfig,
+from .config import (EVAL_SET, LABELS, LOGS_DIR, RELATIONS, RESULTS_DIR, ModelConfig,
                      RunConfig, env_guards)
-from .data import ManifestError, load_demos, load_examples
+from .data import ManifestError, load_demos, load_examples, relation_dir
 from .metrics import compute, load_predictions
 from .model import build_backend
 from .report import (collect, render, render_pairwise, render_parse_health,
@@ -31,7 +31,7 @@ from .strategies import available
 def _add_model_args(p: argparse.ArgumentParser) -> None:
     g = p.add_argument_group("model")
     g.add_argument("--model-id", default=ModelConfig.model_id)
-    g.add_argument("--kg-mode", choices=["none", "input"], default="none",
+    g.add_argument("--kg-mode", choices=["none", "input", "full"], default="none",
                    help="'input' puts the stored facts about the entities a "
                         "question names in front of its description; results "
                         "are written beside the plain run, not over it")
@@ -77,12 +77,14 @@ def cmd_finetune(args) -> int:
               f"{state['epoch']} epoch(s), "
               f"final loss {state['losses'][-1]:.4f}")
         print(f"  adapter: {cfg.out_dir}")
+        for reg in state.get("registered_versions", []):
+            print(f"  mlflow: epoch {reg['epoch']} -> {reg['model_uri']}")
     print("\n  Evaluate against the base model with:")
     for rel in relations:
-        suffix = "_kg" if args.kg_mode == "input" else ""
-        extra = " --kg-mode input" if args.kg_mode == "input" else ""
+        from .finetune import adapter_name
+        extra = f" --kg-mode {args.kg_mode}" if args.kg_mode != "none" else ""
         print(f"    python3 -m triplet_eval.cli run -r {rel} -s zero_shot "
-              f"--adapter adapters/{rel}{suffix}{extra}")
+              f"--adapter adapters/{adapter_name(rel, args.kg_mode)}{extra}")
     return 0
 
 
@@ -92,6 +94,10 @@ def cmd_verify(args) -> int:
     print("  DATA INTEGRITY")
     print("=" * 78)
     for rel in RELATIONS:
+        if EVAL_SET != "eval" and not (relation_dir(rel) / f"{EVAL_SET}_manifest.json").exists():
+            # a probe set built for one family only (e.g. cardinal's swapped probe)
+            print(f"  {rel:<13} no '{EVAL_SET}' set, skipped")
+            continue
         try:
             examples, ev_hash = load_examples(rel)
             line = (f"  {rel:<13} eval rows={len(examples):>4}  "
@@ -394,7 +400,7 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("--include-level-6", action="store_true",
                    help="train on level 6 too (the analysis excludes it, so "
                         "the default does as well)")
-    f.add_argument("--kg-mode", choices=["none", "input"], default="none",
+    f.add_argument("--kg-mode", choices=["none", "input", "full"], default="none",
                    help="'input' trains on prompts that already carry the "
                         "stored facts; the adapter lands in adapters/<rel>_kg")
     f.add_argument("--model-id", default=ModelConfig.model_id)

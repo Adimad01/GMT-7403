@@ -156,14 +156,18 @@ def load_demos(relation: str,
     seen, which is what makes the strategy comparable across the arms. The two
     are separate manifests and separate result cells; never merge their numbers.
     """
-    if EVAL_SET != "eval":
-        raise ManifestError(
-            f"few-shot demonstrations are pinned to the main evaluation set; the "
-            f"'{EVAL_SET}' set has none. Run it with zero_shot, cot, tot or got.")
     if source not in ("train", "eval"):
         raise ValueError(f"unknown demo source {source!r}; use 'train' or 'eval'")
-    name = ("fewshot_manifest.json" if source == "train"
-            else "fewshot_manifest_eval.json")
+    if EVAL_SET != "eval":
+        # Another evaluation set (e.g. trigger_disjoint) carries its own demo
+        # map, drawn from its own training pool, named after the set.
+        if source != "train":
+            raise ManifestError(
+                f"the '{EVAL_SET}' set has train-pool demonstrations only")
+        name = f"{EVAL_SET}_fewshot_manifest.json"
+    else:
+        name = ("fewshot_manifest.json" if source == "train"
+                else "fewshot_manifest_eval.json")
     path = relation_dir(relation) / name
     if not path.exists():
         hint = ("scripts/build_splits.py" if source == "train"
@@ -183,6 +187,8 @@ def load_demos(relation: str,
     # adapter is fitted on and no arm is scored on, so few-shot is comparable
     # across base and fine-tuned arms without demonstrating scored rows.
     pool_name = "val.csv" if source == "train" else "eval.csv"
+    if EVAL_SET != "eval":
+        pool_name = Path(manifest["demo_csv"]).name
     train = _read_csv(relation_dir(relation) / pool_name)
 
     demos: dict[str, list[Demo]] = {}
@@ -212,7 +218,7 @@ def load_demos(relation: str,
     return demos, manifest["demo_map_sha256"]
 
 
-def load_kg(relation: str, split: str = "eval") -> dict[str, dict]:
+def load_kg(relation: str, split: str = "eval", full: bool = False) -> dict[str, dict]:
     """The stored facts for this relation's entities, on one split.
 
     The training store exists so an adapter can be fine-tuned on prompts that
@@ -226,7 +232,7 @@ def load_kg(relation: str, split: str = "eval") -> dict[str, dict]:
     """
     if split == "eval" and EVAL_SET != "eval":
         split = EVAL_SET                     # a probe set carries its own store
-    path = relation_dir(relation) / f"kg_{split}.json"
+    path = relation_dir(relation) / f"kg_{split}{'_full' if full else ''}.json"
     if not path.exists():
         raise FileNotFoundError(
             f"{path} does not exist; run data_generation/build_kg.py")
@@ -249,7 +255,9 @@ def load_train(relation: str, exclude_levels: tuple[str, ...] = ()) -> list[Exam
     eval row_index of the same name -- they index different files.
     """
     cols = COLUMNS[relation]
-    src = relation_dir(relation) / "train.csv"
+    # Another evaluation set brings its own training rows (<set>_train.csv).
+    src = relation_dir(relation) / ("train.csv" if EVAL_SET == "eval"
+                                    else f"{EVAL_SET}_train.csv")
     if not src.exists():
         raise FileNotFoundError(f"{src} does not exist; run scripts/build_splits.py")
 
@@ -267,6 +275,12 @@ def load_train(relation: str, exclude_levels: tuple[str, ...] = ()) -> list[Exam
             ambiguity_level=level,
             text=row[cols["text"]].strip(),
         ))
+    # Rows whose label was taken out of the allowed set for this run
+    # (SPATIAL_LABELS_EXCLUDE) are set aside, not trained on: the model would
+    # otherwise learn to answer a label it is never allowed to give.
+    from .config import LABELS_EXCLUDE
+    if LABELS_EXCLUDE:
+        out = [e for e in out if e.label not in LABELS_EXCLUDE]
     unknown = {e.label for e in out} - set(LABELS[relation])
     if unknown:
         raise ManifestError(
