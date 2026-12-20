@@ -84,7 +84,7 @@ fact naming the other place of the question is dropped at prompt time.
 Fine-tuned arm: `scripts/run_finetuned_grid.sh` trains two LoRA adapters on the
 trigger-disjoint train rows (1,676 after setting aside the 297 part_of rows), in the
 zero-shot v2 format, one on the sentence only and one with OSM + Wikidata facts
-(`kg_trigger_disjoint_train_full.json`), then runs the same 8 prompts with each.
+(`kg_trigger_disjoint_train_full.json`), then runs the full 16-cell grid (8 prompts x {sentence, + facts}) with each: 32 cells.
 Few-shot demos come from the same train rows, so few-shot + LoRA shows the adapter
 text it was trained on.
 
