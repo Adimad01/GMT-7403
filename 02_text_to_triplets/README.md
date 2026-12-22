@@ -157,6 +157,17 @@ The store is `02_text_to_triplets/mlflow.db` + `mlruns/` (gitignored; the commit
 `MLFLOW_TRACKING_URI` at a server to share it instead. Telemetry to MLflow's servers is
 switched off.
 
+**Unattended runs.** The hub stops the whole server from time to time, which kills every
+process, `nohup` or not. `scripts/run_all.sh` runs a family's grids to the end (reruns a grid
+until no cell failed), and `scripts/install_autoresume.sh` (once) adds a server-start hook
+that relaunches it after a stop:
+
+```bash
+bash 02_text_to_triplets/scripts/install_autoresume.sh
+FAM=cardinal setsid nohup bash 02_text_to_triplets/scripts/run_all.sh < /dev/null > /dev/null 2>&1 &
+tail -f 02_text_to_triplets/logs/run_all-cardinal.log
+```
+
 The server is stopped about hourly, so runs resume: a cell keeps its MLflow run id in
 `results*/…/mlflow_run_id`, a fine-tune in `adapters/<name>/trainer_state.json`, and the
 next session reopens the same run. An evaluation with `--adapter` is tagged with the
